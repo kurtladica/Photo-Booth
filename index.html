@@ -1,0 +1,1031 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#FFF9F3">
+<meta property="og:type" content="website">
+<meta property="og:title" content="K-BOOTH — Two Places. One Frame. One Beautiful Memory.">
+<meta property="og:description" content="A virtual Korean photobooth for long-distance couples. Take your photo, share one private link, and your partner adds theirs later. One strip, two places.">
+<meta property="og:url" content="https://photo-booth.freebuff.site/">
+<meta property="og:site_name" content="K-BOOTH">
+<meta property="og:image" content="https://photo-booth.freebuff.site/assets/og-image.jpg">
+<meta property="og:image:width" content="1392">
+<meta property="og:image:height" content="752">
+<meta property="og:image:alt" content="Two photo strips from K-BOOTH: one partner in Seoul, one in Toronto, joined in one frame.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://photo-booth.freebuff.site/assets/og-image.jpg">
+<title>K-BOOTH — Two Places. One Frame. One Beautiful Memory.</title>
+  <meta name="referrer" content="no-referrer">
+  <meta name="description" content="K-BOOTH is a Korean-style virtual photobooth for long-distance couples. Two devices, two locations, two different days and one photo strip. Pick a frame, take your photo and share the link.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23fdeef1'/%3E%3Cpath d='M32 48S12 36 12 24a10 10 0 0 1 20-4 10 10 0 0 1 20 4c0 12-20 24-20 24z' fill='%23e39aaa'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:ital,wght@0,400;0,700;1,400&family=Jost:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<div class="app">
+
+  <header class="topbar">
+    <a class="brand" href="#" id="brandHome" aria-label="K-BOOTH home">
+      <span class="brand-mark">K<span>·</span>BOOTH</span>
+      <span class="brand-kr">부스</span>
+    </a>
+
+    <nav class="progress" id="progressSteps" aria-label="Session progress">
+      <span class="step" data-step="welcome"><i>1</i><b>Welcome</b></span>
+      <span class="step" data-step="setup"><i>2</i><b>Set up</b></span>
+      <span class="step" data-step="camera"><i>3</i><b>Shoot</b></span>
+      <span class="step" data-step="preview"><i>4</i><b>Photos</b></span>
+      <span class="step" data-step="decorate"><i>5</i><b>Decorate</b></span>
+      <span class="step" data-step="save"><i>6</i><b>Save</b></span>
+    </nav>
+
+    <span class="ldr-badge" id="ldrBadge" hidden>LDR studio · 15 templates</span>
+    <button type="button" class="ghost-btn" id="startOverTop">Start over</button>
+  </header>
+
+  <main id="main" tabindex="-1">
+
+    <!-- 1 · LANDING -->
+    <section class="screen" id="screen-welcome">
+      <div class="land" id="landingTop">
+
+        <header class="land-nav" id="landNav">
+          <a class="land-brand" href="#landingTop" aria-label="K-BOOTH home">
+            <span class="land-logo" aria-hidden="true">
+              <svg viewBox="0 0 32 32" width="32" height="32" fill="none">
+                <rect x="4" y="9.5" width="24" height="17.5" rx="6" fill="#FFF9F3" stroke="#D99AAE" stroke-width="1.6"/>
+                <path d="M11.5 9.5 13 6.6h6l1.5 2.9" stroke="#D99AAE" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M16 23.4s-4.7-2.9-4.7-6a2.5 2.5 0 0 1 4.7-1.2 2.5 2.5 0 0 1 4.7 1.2c0 3.1-4.7 6-4.7 6Z" fill="#D99AAE"/>
+              </svg>
+            </span>
+            <span class="land-word">K·BOOTH <small>부스</small></span>
+          </a>
+
+          <button type="button" class="land-burger" id="landBurger" aria-expanded="false" aria-controls="landMenu" aria-label="Open menu">
+            <span aria-hidden="true"></span><span aria-hidden="true"></span>
+          </button>
+
+          <nav class="land-menu" id="landMenu" aria-label="Landing navigation">
+            <div class="land-links">
+              <a href="#landingTop">Home</a>
+              <a href="#how-it-works">How It Works</a>
+              <a href="#templates-preview">Templates</a>
+              <a href="#about">About</a>
+            </div>
+            <div class="land-nav-actions">
+              <button type="button" class="land-btn ghost" id="landingJoin">Join a Session</button>
+              <button type="button" class="land-btn solid" id="landingCreate">Create Session</button>
+            </div>
+          </nav>
+        </header>
+
+        <div class="land-hero">
+          <div class="land-hero-copy">
+            <p class="land-eyebrow"><span aria-hidden="true">✿</span> Your virtual couple photobooth</p>
+            <h1>Even miles apart,<br>we’re still in<br><em>the same frame.</em></h1>
+            <p class="land-lede">Turn the distance between you into beautiful memories. Take photos with your own camera, share them, and make one Korean-style photobooth strip together.</p>
+            <div class="land-hero-actions">
+              <button type="button" class="land-btn solid big" id="openLdr">Create Our Booth</button>
+              <button type="button" class="land-btn outline big" id="landingJoinHero">Join a Session</button>
+            </div>
+            <p class="land-hero-note">Two places, two cameras, one strip. Take your photo now — your partner adds theirs later.</p>
+            <button type="button" class="land-text-btn" id="welcomeStart">Prefer a solo booth? Start here <span aria-hidden="true">→</span></button>
+          </div>
+
+          <div class="land-hero-art">
+            <div class="land-blob" aria-hidden="true"></div>
+
+            <figure class="photo-strip">
+              <div class="ps-head"><span>K·BOOTH</span><small>SEOUL ♡ TORONTO</small></div>
+              <div class="ps-cuts">
+                <div class="ps-frame"><img src="assets/partner-a.jpg" alt="Partner A smiling at home in Seoul" width="880" height="1184"><span aria-hidden="true">01</span></div>
+                <div class="ps-frame"><img src="assets/partner-b.jpg" alt="Partner B smiling by a window in Toronto" width="880" height="1184"><span aria-hidden="true">02</span></div>
+                <div class="ps-frame"><img src="assets/partner-a2.jpg" alt="Second cut of Partner A" width="880" height="1184" aria-hidden="true"><span aria-hidden="true">03</span></div>
+                <div class="ps-frame"><img src="assets/partner-b2.jpg" alt="Second cut of Partner B" width="880" height="1184" aria-hidden="true"><span aria-hidden="true">04</span></div>
+              </div>
+              <figcaption class="ps-foot">
+                <span class="ps-script">same heart, different timezone</span>
+                <small>2026 · 02 · 14</small>
+              </figcaption>
+            </figure>
+
+            <span class="land-float f-heart" aria-hidden="true">♡</span>
+            <span class="land-float f-star" aria-hidden="true">✦</span>
+
+            <div class="land-devices">
+              <span class="dev-chip">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" aria-hidden="true"><rect x="2.5" y="4.5" width="19" height="12" rx="2" stroke="currentColor" stroke-width="1.5"/><path d="M8.5 20h7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+                Partner A · laptop
+              </span>
+              <span class="dev-join" aria-hidden="true"><b>♡</b><small>one strip</small></span>
+              <span class="dev-chip">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.5" stroke="currentColor" stroke-width="1.5"/><path d="M10.8 5.4h2.4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+                Partner B · phone
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <!-- HOW IT WORKS -->
+        <section class="land-section" id="how-it-works" aria-labelledby="howTitle">
+          <header class="land-head reveal">
+            <p class="land-eyebrow">How it works</p>
+            <h2 id="howTitle">Distance is just a number.</h2>
+            <p>Creating memories together has never been this easy.</p>
+          </header>
+
+          <ol class="land-steps">
+            <li class="land-step reveal">
+              <div class="step-top">
+                <span class="step-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="20" height="20" fill="none"><rect x="2.5" y="6.5" width="19" height="14" rx="4" stroke="currentColor" stroke-width="1.5"/><path d="M8.5 6.5 10 4h4l1.5 2.5" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><circle cx="12" cy="13.5" r="3.2" stroke="currentColor" stroke-width="1.5"/></svg>
+                </span>
+                <span class="step-num">01</span>
+              </div>
+              <h3>Create</h3>
+              <p>Pick a Korean frame and save one photo of yourself.</p>
+            </li>
+            <li class="land-step reveal">
+              <div class="step-top">
+                <span class="step-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="20" height="20" fill="none"><rect x="2.5" y="5" width="19" height="14" rx="3" stroke="currentColor" stroke-width="1.5"/><path d="m3.5 7 8.5 6 8.5-6" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
+                </span>
+                <span class="step-num">02</span>
+              </div>
+              <h3>Invite</h3>
+              <p>Share one private link. No account, no call needed.</p>
+            </li>
+            <li class="land-step reveal">
+              <div class="step-top">
+                <span class="step-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="20" height="20" fill="none"><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="1.5"/><path d="M12 3.5v17M3.5 12h17M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="1.2"/></svg>
+                </span>
+                <span class="step-num">03</span>
+              </div>
+              <h3>Capture</h3>
+              <p>Your partner opens the link later and adds their photo.</p>
+            </li>
+            <li class="land-step reveal">
+              <div class="step-top">
+                <span class="step-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="20" height="20" fill="none"><path d="M12 3.5v11m0 0 4-4m-4 4-4-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 15.5v3A2.5 2.5 0 0 0 6.5 21h11a2.5 2.5 0 0 0 2.5-2.5v-3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+                </span>
+                <span class="step-num">04</span>
+              </div>
+              <h3>Keep</h3>
+              <p>The strip is made the moment the second photo arrives.</p>
+            </li>
+          </ol>
+
+          <p class="land-note reveal">
+            <strong>No need to be online together.</strong> Partner 1 saves a photo and gets one private link. Partner 2 can open it minutes or days later, on a phone or a laptop. The strip is finished when the second photo arrives, and both of you can download it.
+          </p>
+        </section>
+
+        <!-- TEMPLATES -->
+        <section class="land-section" id="templates-preview" aria-labelledby="tplTitle">
+          <header class="land-head center reveal">
+            <p class="land-eyebrow">Templates</p>
+            <h2 id="tplTitle">Find your perfect frame.</h2>
+            <p>Every memory deserves its own aesthetic.</p>
+          </header>
+
+          <div class="land-templates" id="landingGallery"></div>
+
+          <div class="land-center reveal">
+            <button type="button" class="land-btn outline big" id="landingExplore">Explore All Templates</button>
+          </div>
+        </section>
+
+        <!-- LDR FEATURE -->
+        <section class="land-section land-feature" id="ldr-feature" aria-labelledby="featureTitle">
+          <div class="land-feature-grid">
+            <div class="land-scene reveal" aria-hidden="true">
+              <div class="dev dev-laptop">
+                <div class="dev-screen"><img src="assets/partner-a.jpg" alt="" width="880" height="1184" loading="lazy" decoding="async"></div>
+                <div class="dev-foot"></div>
+                <span class="dev-name">Mina · Seoul</span>
+              </div>
+              <div class="land-scene-link"><span>♡</span><small>same strip</small></div>
+              <div class="dev dev-phone">
+                <div class="dev-screen"><img src="assets/partner-b.jpg" alt="" width="880" height="1184" loading="lazy" decoding="async"></div>
+                <span class="dev-name">Jun · Toronto</span>
+              </div>
+              <div class="land-scene-strip">
+                <canvas id="landFeatureStrip" aria-label="One shared Korean photobooth strip made from both cameras"></canvas>
+              </div>
+            </div>
+
+            <div class="land-feature-copy reveal">
+              <p class="land-eyebrow">Made for two places</p>
+              <h2 id="featureTitle">Two devices. Two locations. One memory.</h2>
+              <p class="land-lede">He saves a photo on his laptop in Seoul. Days later, she opens his link on her phone in Toronto and adds hers. K-BOOTH keeps both faces and both cities in one Korean photo strip, made from two different moments.</p>
+              <ul class="land-checks">
+                <li>Separate camera support</li>
+                <li>Automatic device detection</li>
+                <li>Different days, different devices</li>
+                <li>One private invitation link</li>
+                <li>Both sides in one strip</li>
+                <li>High-quality photo downloads</li>
+              </ul>
+              <p class="land-note tight">No live call is needed. Your first photo waits in the session until your partner opens the link and adds theirs. Then the strip is ready.</p>
+              <button type="button" class="land-btn solid" id="landingJoin2">Join Your Partner</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- EMOTIONAL / ABOUT -->
+        <section class="land-wide" id="about" aria-labelledby="aboutTitle">
+          <div class="land-wide-inner">
+            <div class="land-emotion reveal">
+              <div class="land-emotion-copy">
+                <p class="land-eyebrow">About K-BOOTH</p>
+                <h2 id="aboutTitle">Some moments deserve to be kept forever.</h2>
+                <p>Even if you cannot hold their hand right now, you can still create something together. A picture, a smile, and a memory that belongs to both of you.</p>
+                <p>K-BOOTH is a small Korean-style studio for people who measure love in time zones. No sign-up, no uploads, just one frame that holds two places.</p>
+              </div>
+              <div class="land-emotion-art">
+                <canvas id="landEmotionStrip" aria-label="Example Korean photo strip with both partners"></canvas>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- FINAL CTA -->
+        <section class="land-section" aria-labelledby="ctaTitle">
+          <div class="land-cta reveal">
+            <span class="land-cta-heart" aria-hidden="true">♡</span>
+            <h2 id="ctaTitle">Ready to make a memory?</h2>
+            <p>Your favorite person is one photo strip away.</p>
+            <div class="land-cta-actions">
+              <button type="button" class="land-btn solid big" id="landingCreate2">Create Your Booth</button>
+              <button type="button" class="land-btn outline big" id="landingJoinHero2">Join a Session</button>
+            </div>
+            <p class="land-cta-note">You do not need to be online at the same time. One link, two photos, one strip.</p>
+          </div>
+        </section>
+
+        <footer class="land-foot">
+          <div class="land-foot-brand">
+            <a class="land-brand" href="#landingTop" aria-label="K-BOOTH home">
+              <span class="land-logo" aria-hidden="true">
+                <svg viewBox="0 0 32 32" width="30" height="30" fill="none">
+                  <rect x="4" y="9.5" width="24" height="17.5" rx="6" fill="#FFF9F3" stroke="#D99AAE" stroke-width="1.6"/>
+                  <path d="M11.5 9.5 13 6.6h6l1.5 2.9" stroke="#D99AAE" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+                  <path d="M16 23.4s-4.7-2.9-4.7-6a2.5 2.5 0 0 1 4.7-1.2 2.5 2.5 0 0 1 4.7 1.2c0 3.1-4.7 6-4.7 6Z" fill="#D99AAE"/>
+                </svg>
+              </span>
+              <span class="land-word">K·BOOTH <small>부스</small></span>
+            </a>
+            <p>A virtual Korean photobooth for couples in two places. Take your photo, share one private link, and your partner adds theirs later.</p>
+          </div>
+          <nav class="land-foot-links" aria-label="Footer navigation">
+            <a href="#landingTop">Home</a>
+            <a href="#templates-preview">Templates</a>
+            <a href="#how-it-works">How It Works</a>
+            <a href="#about">About</a>
+            <button type="button" data-legal="privacy">Privacy Policy</button>
+            <button type="button" data-legal="terms">Terms of Service</button>
+          </nav>
+          <p class="land-foot-tag">Made with love, across every distance. <span aria-hidden="true">♡</span></p>
+        </footer>
+      </div>
+    </section>
+
+    <!-- SHARED BOOTH · CREATE (Partner 1) -->
+    <section class="screen" id="screen-async-create">
+      <div class="screen-head">
+        <p class="eyebrow">Shared booth · step 1 of 2</p>
+        <h2>Start a shared booth</h2>
+        <p>Take your photo now. Your partner adds theirs later, on their own phone. You do not need to be online together.</p>
+      </div>
+
+      <div class="async-create-grid">
+        <div class="card async-card">
+          <label class="async-label" for="asyncCreateName">Your name</label>
+          <input type="text" id="asyncCreateName" maxlength="24" placeholder="Mina" autocomplete="nickname">
+          <p class="hint">This name is printed on the strip.</p>
+
+          <h3 class="spaced-top">Template</h3>
+          <div class="async-templates" id="asyncTemplateGrid" role="listbox" aria-label="Shared booth templates"></div>
+          <p class="async-picked">Selected: <strong id="asyncPickedTemplate">Pink Romance</strong></p>
+
+          <div class="async-actions">
+            <button type="button" class="primary" id="asyncCreateStart">Open my camera →</button>
+            <button type="button" class="ghost" id="asyncCreateBack">← Back</button>
+          </div>
+          <p class="async-error" id="asyncCreateNote" role="alert" hidden></p>
+        </div>
+
+        <aside class="card async-card">
+          <h3>How it works</h3>
+          <ol class="async-steps">
+            <li><strong>You take one photo.</strong> It is saved to a private session.</li>
+            <li><strong>You get a private link.</strong> Only your partner should open it.</li>
+            <li><strong>They open it later.</strong> Any day, any device. They add their photo.</li>
+            <li><strong>K-BOOTH finishes the strip.</strong> Both photos join in your template.</li>
+          </ol>
+          <div class="async-resume" id="asyncResumeCard" hidden>
+            <p id="asyncResumeText">You have an open booth.</p>
+            <button type="button" class="secondary" id="asyncResumeOpen">Resume my booth</button>
+          </div>
+          <p class="hint">Photos go to your own Supabase project. They are not public.</p>
+          <button type="button" class="land-text-btn" id="asyncStudioLink">Prefer one device? Use the photo studio →</button>
+        </aside>
+      </div>
+    </section>
+
+    <!-- SHARED BOOTH · CAMERA -->
+    <section class="screen" id="screen-async-capture">
+      <div class="screen-head compact">
+        <p class="eyebrow" id="asyncCaptureStep">Shared booth</p>
+        <h2 id="asyncCaptureTitle">Your photo</h2>
+        <p id="asyncCaptureHint">Check your light, then press the shutter.</p>
+      </div>
+
+      <div class="camera-wrap async-camera">
+        <div class="camera-stage" id="asyncStage">
+          <video id="asyncVideo" autoplay playsinline muted></video>
+
+          <div class="camera-loading" id="asyncCamLoading">
+            <span class="spinner" aria-hidden="true"></span>
+            <p>Waking up the camera…</p>
+          </div>
+
+          <div class="camera-error" id="asyncCamError" hidden>
+            <span class="err-icon" aria-hidden="true">📷</span>
+            <h3>Camera not available</h3>
+            <p id="asyncCamErrorMsg">We could not open a camera.</p>
+            <button type="button" class="secondary" id="asyncCamRetry">Try again</button>
+          </div>
+
+          <div class="async-review" id="asyncReview" hidden>
+            <img id="asyncShot" alt="Your photo, before saving">
+          </div>
+
+          <div class="camera-badge" id="asyncCamBadge">Camera</div>
+        </div>
+
+        <div class="camera-controls" id="asyncControls">
+          <button type="button" class="camera-side-btn" id="asyncSwitchCam" title="Switch camera">
+            <span aria-hidden="true">⇄</span><small>Switch</small>
+          </button>
+
+          <button type="button" class="shutter" id="asyncShutter" aria-label="Take my photo" disabled>
+            <span class="shutter-ring"></span>
+          </button>
+
+          <span class="camera-side-btn spacer" aria-hidden="true"></span>
+        </div>
+
+        <div class="async-review-actions" id="asyncReviewActions" hidden>
+          <button type="button" class="secondary" id="asyncRetake">Retake</button>
+          <button type="button" class="primary" id="asyncSavePhoto">Save my photo</button>
+        </div>
+
+        <div class="async-progress" id="asyncProgress" hidden>
+          <div class="async-bar"><span id="asyncBar"></span></div>
+          <p id="asyncProgressLabel">Uploading your photo…</p>
+        </div>
+
+        <p class="async-error" id="asyncError" role="alert" hidden></p>
+
+        <div class="camera-under">
+          <button type="button" class="ghost small" id="asyncLeave">Leave camera</button>
+          <p class="camera-help">Camera access needs HTTPS. Nothing is uploaded until you press “Save my photo”.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- SHARED BOOTH · INVITATION (Partner 1) -->
+    <section class="screen" id="screen-async-invite">
+      <div class="screen-head">
+        <p class="eyebrow">Shared booth · step 2 of 2</p>
+        <h2>Your first memory is saved!</h2>
+        <p>Invite your special someone to complete the frame.</p>
+      </div>
+
+      <div class="async-invite-grid">
+        <div class="card async-card">
+          <img class="async-photo" id="asyncOwnerPhoto" alt="Your saved photo">
+          <p class="hint" id="asyncOwnerCaption">Waiting for your partner to complete the photo strip.</p>
+          <img class="async-thumb" id="asyncGuestThumb" alt="Your partner's saved photo" hidden>
+        </div>
+
+        <div class="card async-card">
+          <p class="async-status" id="asyncStatus" role="status" aria-live="polite" data-status="WAITING_FOR_PARTNER_2">Waiting for your partner to complete the photo strip.</p>
+          <label class="async-label" for="asyncInviteLink">Invitation link</label>
+          <input type="text" id="asyncInviteLink" readonly>
+          <div class="async-actions">
+            <button type="button" class="primary" id="asyncCopyLink">Copy link</button>
+            <button type="button" class="secondary" id="asyncShareLink">Share</button>
+          </div>
+          <p class="hint" id="asyncInviteMeta">Template: Pink Romance</p>
+
+          <div class="async-final-cta" id="asyncFinalCta" hidden>
+            <p>“Your memories are together! Your photobooth is ready.”</p>
+            <button type="button" class="primary" id="asyncOpenFinal">Open our strip →</button>
+          </div>
+
+          <p class="async-error" id="asyncInviteError" role="alert" hidden></p>
+          <p class="hint">This link is the only key to the session. Keep it private.</p>
+
+          <div class="async-own-link" id="asyncOwnLinkBox" hidden>
+            <label class="async-label" for="asyncHostLink">Your own link</label>
+            <input type="text" id="asyncHostLink" readonly>
+            <div class="async-actions">
+              <button type="button" class="secondary" id="asyncCopyHostLink">Copy my link</button>
+            </div>
+            <p class="hint">Open this link on another device to return to this booth. It does not need your browser history.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="async-actions">
+        <button type="button" class="ghost" id="asyncInviteHome">← Home</button>
+      </div>
+    </section>
+
+    <!-- SHARED BOOTH · JOIN (Partner 2) -->
+    <section class="screen" id="screen-async-join">
+      <div class="screen-head">
+        <p class="eyebrow">Shared booth</p>
+        <h2 id="asyncJoinTitle">You are invited</h2>
+        <p id="asyncJoinSub">Your partner saved a photo. Add yours to complete the frame.</p>
+      </div>
+
+      <div class="async-join-grid" id="asyncJoinContent" hidden>
+        <div class="card async-card">
+          <p class="async-eyebrow">Partner 1's saved photo</p>
+          <img class="async-photo" id="asyncPartnerPhoto" alt="Photo saved by your partner">
+          <p class="async-name" id="asyncPartnerName"></p>
+        </div>
+
+        <div class="card async-card">
+          <p class="async-template-line">Template: <strong id="asyncJoinTemplate">—</strong></p>
+          <p class="async-message" id="asyncWelcome">Add your photo to complete the frame.</p>
+          <label class="async-label" for="asyncGuestName">Your name</label>
+          <input type="text" id="asyncGuestName" maxlength="24" placeholder="Jun" autocomplete="nickname">
+          <div class="async-actions">
+            <button type="button" class="primary" id="asyncGuestStart">Turn on my camera →</button>
+          </div>
+          <p class="hint" id="asyncGuestDevice"></p>
+          <p class="async-error" id="asyncGuestError" role="alert" hidden></p>
+        </div>
+      </div>
+
+      <div class="card async-card async-paste" id="asyncPasteCard" hidden>
+        <h3>Open an invitation</h3>
+        <p class="hint">Paste the whole link your partner sent you.</p>
+        <label class="async-label" for="asyncPasteLink">Invitation link</label>
+        <input type="text" id="asyncPasteLink" placeholder="https://…/?session=AB12CD#k=…" autocomplete="off">
+        <div class="async-actions">
+          <button type="button" class="primary" id="asyncPasteOpen">Open invitation</button>
+        </div>
+        <p class="async-error" id="asyncPasteError" role="alert" hidden></p>
+      </div>
+
+      <div class="async-actions">
+        <button type="button" class="ghost" id="asyncJoinBack">← Home</button>
+      </div>
+    </section>
+
+    <!-- SHARED BOOTH · FINAL -->
+    <section class="screen" id="screen-async-final">
+      <div class="screen-head">
+        <p class="eyebrow">Your shared strip</p>
+        <h2>Your memories are together!</h2>
+        <p>Both photos are saved in one session. This strip belongs to both of you.</p>
+      </div>
+
+      <div class="async-final-grid">
+        <div class="ldr-canvas-wrap">
+          <canvas id="asyncFinalCanvas" aria-label="Combined photobooth strip"></canvas>
+        </div>
+
+        <aside class="card async-card">
+          <h3 id="asyncFinalNames">Mina &amp; Jun</h3>
+          <p class="hint" id="asyncFinalMeta"></p>
+          <p class="async-status" id="asyncFinalStatus" data-status="COMPLETED">Your memories are together! Your photobooth is ready.</p>
+          <div class="async-actions column">
+            <button type="button" class="primary" id="asyncDownload">Download PNG</button>
+            <button type="button" class="secondary" id="asyncShareFinal">Share the strip</button>
+            <button type="button" class="ghost" id="asyncFinalHome">← Home</button>
+          </div>
+          <p class="async-error" id="asyncFinalError" role="alert" hidden></p>
+        </aside>
+      </div>
+    </section>
+
+    <!-- 2 · SETUP -->
+    <section class="screen" id="screen-setup">
+      <div class="screen-head">
+        <p class="eyebrow">Step 2 of 6</p>
+        <h2>Pick your strip</h2>
+        <p>Choose a layout and a countdown. We remember your choices on this device.</p>
+      </div>
+
+      <div class="setup-grid">
+        <section class="card layout-card-wrap">
+          <h3 class="card-title">Layout</h3>
+          <div class="layout-grid" id="layoutGrid" role="group" aria-label="Photo strip layout">
+            <button type="button" class="layout-card" data-layout="classic" aria-pressed="false">
+              <span class="layout-mock mock-classic"><span class="mini"><i></i><i></i><i></i><i></i></span></span>
+              <span class="layout-name">Classic 4-cut</span>
+              <span class="layout-desc">Vertical · brand header</span>
+            </button>
+            <button type="button" class="layout-card" data-layout="two" aria-pressed="false">
+              <span class="layout-mock mock-two"><span class="mini"><i></i><i></i></span></span>
+              <span class="layout-name">2-cut</span>
+              <span class="layout-desc">Vertical · roomy frames</span>
+            </button>
+            <button type="button" class="layout-card" data-layout="three" aria-pressed="false">
+              <span class="layout-mock mock-three"><span class="mini"><i></i><i></i><i></i></span></span>
+              <span class="layout-name">3-cut</span>
+              <span class="layout-desc">Vertical · balanced</span>
+            </button>
+            <button type="button" class="layout-card" data-layout="four" aria-pressed="false">
+              <span class="layout-mock mock-four"><span class="mini"><i></i><i></i><i></i><i></i></span></span>
+              <span class="layout-name">4-cut</span>
+              <span class="layout-desc">Vertical · slim strip</span>
+            </button>
+            <button type="button" class="layout-card" data-layout="grid" aria-pressed="false">
+              <span class="layout-mock mock-grid"><span class="mini grid"><i></i><i></i><i></i><i></i></span></span>
+              <span class="layout-name">2×2 grid</span>
+              <span class="layout-desc">Square · four moments</span>
+            </button>
+          </div>
+        </section>
+
+        <section class="card">
+          <h3 class="card-title">Number of photos</h3>
+          <div class="segmented" id="shotsSeg" role="group" aria-label="Number of photos">
+            <button type="button" data-shots="2">2 shots</button>
+            <button type="button" data-shots="3">3 shots</button>
+            <button type="button" data-shots="4">4 shots</button>
+          </div>
+          <p class="hint">The layout sets the number of photos. You can mix a 4-cut with the 2×2 grid.</p>
+
+          <h3 class="card-title spaced-top">Countdown</h3>
+          <div class="segmented" id="countdownSeg" role="group" aria-label="Countdown seconds">
+            <button type="button" data-countdown="3">3 sec</button>
+            <button type="button" data-countdown="5">5 sec</button>
+            <button type="button" data-countdown="10">10 sec</button>
+          </div>
+          <p class="hint">Each photo gets its own countdown. After the countdown, the booth takes the photo automatically.</p>
+
+          <div class="mini-tip">
+            <span aria-hidden="true">📷</span>
+            <p>Your browser will ask for camera access. Nothing is uploaded.</p>
+          </div>
+        </section>
+      </div>
+
+      <div class="actions">
+        <button type="button" class="ghost" id="backFromSetup">← Back</button>
+        <button type="button" class="primary" id="toCamera">Open camera <span aria-hidden="true">→</span></button>
+      </div>
+    </section>
+
+    <!-- 3 · CAMERA -->
+    <section class="screen" id="screen-camera">
+      <div class="screen-head compact">
+        <p class="eyebrow">Step 3 of 6</p>
+        <h2 id="cameraTitle">Smile for the camera</h2>
+        <p id="cameraHint">Check your light, fix your hair, then press the shutter.</p>
+      </div>
+
+      <div class="camera-wrap">
+        <div class="camera-stage" id="cameraStage">
+          <video id="video" autoplay playsinline muted></video>
+
+          <div class="camera-loading" id="cameraLoading">
+            <span class="spinner" aria-hidden="true"></span>
+            <p>Waking up the camera…</p>
+          </div>
+
+          <div class="camera-error" id="cameraError" hidden>
+            <span class="err-icon" aria-hidden="true">📷</span>
+            <h3 id="camErrTitle">Camera not available</h3>
+            <p id="camErrMsg">We could not open a camera.</p>
+            <ul id="camErrList"></ul>
+            <button type="button" class="secondary" id="retryCamera">Try again</button>
+          </div>
+
+          <div class="countdown" id="countdown" hidden aria-live="assertive">
+            <span class="countdown-num" id="countdownNum">3</span>
+            <p class="countdown-label" id="countdownLabel">Get ready</p>
+          </div>
+
+          <div class="flash" id="flash" aria-hidden="true"></div>
+          <div class="camera-badge" id="cameraBadge">Front camera</div>
+          <div class="shot-progress" id="shotProgress" hidden></div>
+        </div>
+
+        <div class="camera-controls">
+          <button type="button" class="camera-side-btn" id="switchCam" title="Switch camera">
+            <span aria-hidden="true">⇄</span><small>Switch</small>
+          </button>
+
+          <button type="button" class="shutter" id="shutterBtn" aria-label="Start capture" disabled>
+            <span class="shutter-ring"></span>
+          </button>
+
+          <button type="button" class="camera-side-btn" id="mirrorBtn" title="Mirror the preview">
+            <span aria-hidden="true">🪞</span><small>Mirror</small>
+          </button>
+        </div>
+
+        <div class="camera-picker" id="cameraPickerWrap" hidden>
+          <label for="cameraSelect">Camera</label>
+          <select id="cameraSelect" aria-label="Choose a camera"></select>
+        </div>
+
+        <div class="camera-under">
+          <button type="button" class="ghost small" id="stopCapture" hidden>Stop capture</button>
+          <button type="button" class="ghost small" id="cancelCamera">Leave camera</button>
+          <p class="camera-help">Camera access needs HTTPS or localhost. If you blocked the camera, allow it in the address bar and press “Try again”.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- CAMERA TEST -->
+    <section class="screen" id="screen-camera-test">
+      <div class="screen-head compact">
+        <p class="eyebrow">Camera check</p>
+        <h2>Check your camera</h2>
+        <p>A quick test before the booth. Each partner can use a different phone or computer.</p>
+      </div>
+
+      <div class="devtest-grid">
+        <div class="camera-wrap">
+          <div class="camera-stage" id="testStage">
+            <video id="testVideo" autoplay playsinline muted></video>
+
+            <div class="camera-loading" id="testLoading">
+              <span class="spinner" aria-hidden="true"></span>
+              <p>Waking up the camera…</p>
+            </div>
+
+            <div class="camera-error" id="testError" hidden>
+              <span class="err-icon" aria-hidden="true">📷</span>
+              <h3 id="testErrTitle">Camera not available</h3>
+              <p id="testErrMsg">We could not open a camera.</p>
+              <ul id="testErrList"></ul>
+              <button type="button" class="secondary" id="testRetry">Try again</button>
+            </div>
+
+            <div class="camera-badge" id="testBadge">Front camera</div>
+            <div class="orientation-tag" id="testOrient">Portrait</div>
+          </div>
+
+          <div class="camera-controls">
+            <button type="button" class="camera-side-btn" id="testSwitch" title="Switch camera">
+              <span aria-hidden="true">⇄</span><small id="testSwitchLabel">Switch</small>
+            </button>
+            <button type="button" class="camera-side-btn" id="testMirror" title="Mirror the preview">
+              <span aria-hidden="true">🪞</span><small>Mirror</small>
+            </button>
+          </div>
+
+          <div class="camera-picker" id="testPickerWrap" hidden>
+            <label for="testCameraSelect">Camera</label>
+            <select id="testCameraSelect" aria-label="Choose a camera"></select>
+          </div>
+        </div>
+
+        <aside class="card devtest-card">
+          <h3>This device</h3>
+          <dl class="devtest-list" id="testDeviceList"></dl>
+          <ul class="devtest-status" id="testStatusList"></ul>
+          <div class="devtest-actions">
+            <button type="button" class="primary" id="testContinue" disabled>Waiting for camera…</button>
+            <button type="button" class="ghost small" id="testLeave">Leave</button>
+          </div>
+          <p class="devtest-note">Each partner's camera is set up on their own device. Nothing is uploaded.</p>
+        </aside>
+      </div>
+    </section>
+
+    <!-- 4 · PREVIEW -->
+    <section class="screen" id="screen-preview">
+      <div class="screen-head">
+        <p class="eyebrow">Step 4 of 6</p>
+        <h2>Your pretty photos</h2>
+        <p>Choose a filter, or retake a single photo if you want a better one.</p>
+      </div>
+
+      <div class="filter-block">
+        <h3 class="card-title">Filter</h3>
+        <div class="filter-row" id="filterRow" role="group" aria-label="Photo filter"></div>
+      </div>
+
+      <div class="photo-grid" id="photoGrid"></div>
+
+      <div class="actions">
+        <button type="button" class="ghost" id="retakeAll">↺ Retake all</button>
+        <div class="actions-right">
+          <button type="button" class="ghost" id="backToSetup">← Setup</button>
+          <button type="button" class="primary" id="toDecorate">Decorate strip <span aria-hidden="true">→</span></button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5 · DECORATE -->
+    <section class="screen" id="screen-decorate">
+      <div class="screen-head">
+        <p class="eyebrow">Step 5 of 6</p>
+        <h2>Make it cute</h2>
+        <p>Pick a frame, add a few words, and tap stickers onto the strip.</p>
+      </div>
+
+      <div class="decorate-grid">
+        <div class="strip-column">
+          <div class="strip-stage" id="stripStage">
+            <canvas id="stripCanvas" aria-label="Photo strip preview"></canvas>
+            <div class="sticker-layer" id="stickerLayer"></div>
+          </div>
+          <p class="strip-hint" id="stripHint">Tap a sticker on the strip to move, resize, turn or remove it.</p>
+        </div>
+
+        <aside class="card customize-panel" aria-label="Strip customization">
+          <section class="acc">
+            <h3>Frame</h3>
+            <div class="field">
+              <span class="field-label">Background</span>
+              <div class="swatches" id="bgSwatches"></div>
+            </div>
+            <div class="field">
+              <span class="field-label">Border color</span>
+              <div class="swatches" id="borderSwatches"></div>
+            </div>
+            <label class="field" for="borderWidth">
+              <span class="field-label">Border thickness <output id="borderWidthOut">8</output></span>
+              <input type="range" id="borderWidth" min="0" max="20" step="1" value="8">
+            </label>
+          </section>
+
+          <section class="acc">
+            <h3>Words</h3>
+            <label class="field" for="captionInput">
+              <span class="field-label">Caption</span>
+              <input type="text" id="captionInput" maxlength="40" placeholder="our little moment" autocomplete="off">
+            </label>
+            <label class="field" for="brandInput">
+              <span class="field-label">Studio name</span>
+              <input type="text" id="brandInput" maxlength="18" placeholder="K-BOOTH" autocomplete="off">
+            </label>
+            <label class="toggle">
+              <input type="checkbox" id="dateToggle" checked>
+              <span>Show the date stamp</span>
+            </label>
+          </section>
+
+          <section class="acc">
+            <h3>Stickers</h3>
+            <p class="hint">Tap to add. Drag on the strip to move.</p>
+            <div class="palette" id="stickerPalette"></div>
+            <div class="text-add">
+              <input type="text" id="textStickerInput" maxlength="24" placeholder="Add your own words" autocomplete="off">
+              <button type="button" class="secondary" id="addTextSticker">Add</button>
+            </div>
+          </section>
+
+          <div class="actions">
+            <button type="button" class="ghost" id="backToPhotos">← Photos</button>
+            <button type="button" class="primary" id="toSave">Finish <span aria-hidden="true">→</span></button>
+          </div>
+        </aside>
+      </div>
+
+      <div class="sticker-tools" id="stickerTools" hidden>
+        <span class="tools-label">Selected</span>
+        <button type="button" id="sizeDown" aria-label="Make sticker smaller">−</button>
+        <button type="button" id="sizeUp" aria-label="Make sticker bigger">＋</button>
+        <button type="button" id="rotateSticker" aria-label="Turn sticker">⟳</button>
+        <button type="button" id="deleteSticker" class="danger" aria-label="Remove sticker">✕</button>
+        <button type="button" id="deselectSticker">Done</button>
+      </div>
+    </section>
+
+    <!-- 6 · SAVE -->
+    <section class="screen" id="screen-save">
+      <div class="screen-head">
+        <p class="eyebrow">Step 6 of 6</p>
+        <h2>Save your strip</h2>
+        <p>Download the finished strip, print it, or keep the single photos.</p>
+      </div>
+
+      <div class="save-grid">
+        <div class="save-preview">
+          <canvas id="finalCanvas" aria-label="Finished photo strip"></canvas>
+        </div>
+
+        <div class="card save-panel">
+          <h3>Photo strip</h3>
+          <button type="button" class="primary wide" id="downloadStrip">Download strip (PNG)</button>
+          <button type="button" class="secondary wide" id="downloadHiRes">Download high resolution (2×)</button>
+          <button type="button" class="secondary wide" id="printBtn">Print the strip</button>
+
+          <h3 class="spaced-top">Single photos</h3>
+          <div class="photo-downloads" id="photoDownloads"></div>
+
+          <div class="actions stacked">
+            <button type="button" class="ghost" id="backToEdit">← Back to editing</button>
+            <button type="button" class="primary" id="newSession">Start a new session</button>
+          </div>
+          <p class="hint">Saved as PNG, with the filter, frame, stickers, caption and date included.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- LDR · TEMPLATE GALLERY -->
+    <section class="screen" id="screen-templates">
+      <div class="screen-head">
+        <p class="eyebrow">LDR studio · 15 templates</p>
+        <h2>Pick a template for two</h2>
+        <p>Every template holds both partners. Choose a mood, preview it, then add both sides.</p>
+      </div>
+
+      <div class="gallery-filters" id="templateFilters" aria-label="Template categories"></div>
+      <p class="gallery-count" id="galleryCount"></p>
+
+      <div class="template-grid" id="templateGrid"></div>
+
+      <div class="selection-bar">
+        <div class="selection-info">
+          <span>Selected template</span>
+          <strong id="selectedTemplateName">Pink Romance</strong>
+        </div>
+        <div class="selection-actions">
+          <button type="button" class="ghost" id="backFromTemplates">← Back</button>
+          <button type="button" class="primary" id="continueTemplate">Add partner photos →</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- LDR · PARTNER PHOTOS -->
+    <section class="screen" id="screen-ldr">
+      <div class="screen-head">
+        <p class="eyebrow">LDR studio · step 1 of 2</p>
+        <h2>Two sides, one strip</h2>
+        <p>Add the photos for each partner. Take them here one partner at a time, or add a photo file.</p>
+      </div>
+
+      <div class="ldr-template-chip">
+        <canvas id="ldrThumb" width="120" height="150" aria-hidden="true"></canvas>
+        <div>
+          <strong id="ldrTemplateName">Pink Romance</strong>
+          <span id="ldrTemplateMeta">1 photo from each partner</span>
+        </div>
+        <button type="button" class="ghost" id="changeTemplate">Change template</button>
+      </div>
+
+      <div class="partner-grid">
+        <article class="partner-card" data-partner="A">
+          <header><span class="p-badge">A</span><h3>Partner A</h3><span class="partner-status" id="partnerAStatus">0 / 1 photos</span></header>
+          <ul class="partner-device" id="partnerDeviceA"></ul>
+          <div class="partner-slots" id="partnerSlotsA"></div>
+          <div class="partner-actions">
+            <button type="button" class="secondary" data-camera="A">Open partner A camera</button>
+            <label class="secondary file-label">Add photo files<input type="file" id="partnerFileA" accept="image/*" multiple hidden></label>
+            <button type="button" class="ghost small" data-save="A">Save photos</button>
+            <button type="button" class="ghost small" data-clear="A">Clear</button>
+          </div>
+        </article>
+
+        <div class="ldr-bridge" aria-hidden="true"><span>♡</span><small>one heart</small></div>
+
+        <article class="partner-card" data-partner="B">
+          <header><span class="p-badge b">B</span><h3>Partner B</h3><span class="partner-status" id="partnerBStatus">0 / 1 photos</span></header>
+          <ul class="partner-device" id="partnerDeviceB"></ul>
+          <div class="partner-slots" id="partnerSlotsB"></div>
+          <div class="partner-actions">
+            <button type="button" class="secondary" data-camera="B">Open partner B camera</button>
+            <label class="secondary file-label">Add photo files<input type="file" id="partnerFileB" accept="image/*" multiple hidden></label>
+            <button type="button" class="ghost small" data-save="B">Save photos</button>
+            <button type="button" class="ghost small" data-clear="B">Clear</button>
+          </div>
+        </article>
+      </div>
+
+      <div class="ldr-sync-note">
+        <strong>This studio works on one device.</strong>
+        <p>Both camera passes happen here, with either photo file. For two phones at different times, use <strong>Create Session</strong> on the home page: you save one photo, your partner opens your link later, and K-BOOTH makes the strip for you.</p>
+      </div>
+
+      <div class="actions">
+        <button type="button" class="ghost" id="backToGallery">← Templates</button>
+        <button type="button" class="primary" id="composeLdr" disabled>Compose our strip →</button>
+      </div>
+    </section>
+
+    <!-- LDR · EDIT -->
+    <section class="screen" id="screen-ldr-edit">
+      <div class="screen-head">
+        <p class="eyebrow">LDR studio · step 2 of 2</p>
+        <h2>Make it yours</h2>
+        <p>Names, date, caption, cities and the crop of each photo. The preview updates as you type.</p>
+      </div>
+
+      <div class="ldr-edit-grid">
+        <div class="ldr-canvas-wrap">
+          <canvas id="ldrCanvas" aria-label="LDR template preview"></canvas>
+          <p class="hint">High-resolution PNG · both partners included</p>
+        </div>
+
+        <aside class="card ldr-panel">
+          <h3>You two</h3>
+          <div class="field-row">
+            <label>Partner A name<input type="text" id="ldrNameA" maxlength="18" value="Mina" autocomplete="off"></label>
+            <label>Partner B name<input type="text" id="ldrNameB" maxlength="18" value="Jun" autocomplete="off"></label>
+          </div>
+          <div class="field-row">
+            <label>Relationship date<input type="date" id="ldrDate" value="2024-02-14"></label>
+            <label>Caption<input type="text" id="ldrCaption" maxlength="46" value="same heart, different timezone" autocomplete="off"></label>
+          </div>
+          <div class="field-row">
+            <label>Partner A city<input type="text" id="ldrCityA" maxlength="18" value="Seoul" autocomplete="off"></label>
+            <label>Partner B city<input type="text" id="ldrCityB" maxlength="18" value="Toronto" autocomplete="off"></label>
+          </div>
+
+          <div class="ldr-field" id="ldrBgField">
+            <span class="field-label">Background</span>
+            <div class="swatch-row" id="ldrBgSwatches"></div>
+          </div>
+
+          <label class="check-row"><input type="checkbox" id="ldrDecor" checked> Extra decorations</label>
+
+          <h3 class="spaced-top">Photo crop</h3>
+          <div class="ldr-photo-chips" id="ldrPhotoChips"></div>
+          <div class="crop-controls">
+            <label>Zoom <input type="range" id="ldrZoom" min="100" max="200" value="100"></label>
+            <label>Move across <input type="range" id="ldrPosX" min="-30" max="30" value="0"></label>
+            <label>Move up / down <input type="range" id="ldrPosY" min="-30" max="30" value="0"></label>
+            <button type="button" class="ghost small" id="ldrResetCrop">Reset crop</button>
+          </div>
+
+          <div class="actions stacked">
+            <button type="button" class="primary wide" id="downloadLdr">Download PNG</button>
+            <button type="button" class="secondary wide" id="shareLdr">Share image</button>
+            <button type="button" class="secondary wide" id="printLdr">Print</button>
+            <button type="button" class="ghost wide" id="changeTemplateEdit">Change template</button>
+            <button type="button" class="ghost wide" id="backToLdrPhotos">← Partner photos</button>
+            <button type="button" class="ghost wide" id="newLdrSession">Start a new LDR strip</button>
+          </div>
+          <p class="hint">The PNG includes the template, both photos, crop, names, date, caption and cities.</p>
+        </aside>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="site-foot">
+    <span>K-BOOTH · a tiny Korean photo studio</span>
+    <span>Made for cameras and soft light · no account needed</span>
+  </footer>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+<div id="printArea" aria-hidden="true"></div>
+
+<div class="modal" id="templateModal" hidden>
+  <div class="modal-backdrop" data-close-modal></div>
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modalName">
+    <button type="button" class="modal-close" id="closeTemplateModal" aria-label="Close preview">✕</button>
+    <div class="modal-preview" id="modalPreview"></div>
+    <div class="modal-info">
+      <span class="tpl-cat" id="modalCategory">Romantic</span>
+      <h3 id="modalName">Pink Romance</h3>
+      <p id="modalDesc"></p>
+      <p class="modal-meta" id="modalMeta"></p>
+      <div class="modal-actions">
+        <button type="button" class="ghost" id="modalCancel">Keep looking</button>
+        <button type="button" class="primary" id="modalSelect">Select this template</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal legal-modal" id="legalModal" hidden>
+  <div class="modal-backdrop" data-close-legal></div>
+  <div class="modal-card legal-card" role="dialog" aria-modal="true" aria-labelledby="legalTitle">
+    <button type="button" class="modal-close" id="legalClose" aria-label="Close">✕</button>
+    <div class="legal-body">
+      <h3 id="legalTitle">Privacy Policy</h3>
+      <div id="legalBody"></div>
+    </div>
+  </div>
+</div>
+
+<script src="config.js"></script>
+<script src="ldr-templates.js"></script>
+<script src="lang.js"></script>
+<script src="app.js"></script>
+<script type="module" src="async-session.js"></script>
+</body>
+</html>

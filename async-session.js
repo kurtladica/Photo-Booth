@@ -1,0 +1,1236 @@
+/* K-BOOTH — asynchronous shared booth.
+ *
+ * Two people, two devices, two different moments. Partner 1 saves one photo and
+ * gets a private invitation link. Partner 2 opens it later and saves theirs.
+ * Photos live in Supabase Storage; the session row in Postgres drives the state
+ * machine WAITING_FOR_PARTNER_1 → WAITING_FOR_PARTNER_2 → COMPLETED / EXPIRED.
+ */
+(() => {
+  'use strict';
+
+  const CFG = window.KBOOTH_SUPABASE || {};
+  const BUCKET = CFG.bucket || 'session-photos';
+  const STORE_KEY = 'k-booth-async-v1';
+  const MAX_SIDE = 1280;
+
+  const $ = (sel, root = document) => root.querySelector(sel);
+
+  const STATUS_TEXT = {
+    WAITING_FOR_PARTNER_1: 'Waiting for you to save your photo.',
+    WAITING_FOR_PARTNER_2: 'Waiting for your partner to complete the photo strip.',
+    COMPLETED: 'Your memories are together! Your photobooth is ready.',
+    EXPIRED: 'This session has expired.',
+  };
+
+  const state = {
+    supabase: null,
+    booted: false,
+    session: { id: null, role: null, token: null, view: null, joinUrl: '' },
+    template: 'pink-romance',
+    pendingPath: null,
+    uploadedPath: null,
+    channel: null,
+    pollTimer: null,
+    stream: null,
+    cameras: [],
+    facing: 'user',
+    shotBlob: null,
+    shotUrl: null,
+    busy: false,
+    saving: false,
+    cameraStarted: false,
+    finalCanvas: null,
+  };
+
+  const el = {};
+
+  /* ------------------------------------------------------------------ */
+  /* Small helpers                                                      */
+  /* ------------------------------------------------------------------ */
+
+  function store(data) {
+    try {
+      localStorage.setItem(STORE_KEY, JSON.stringify(data));
+    } catch { /* private mode: the person can still use the open page */ }
+  }
+
+  function readStore() {
+    try {
+      return JSON.parse(localStorage.getItem(STORE_KEY) || 'null') || null;
+    } catch { return null; }
+  }
+
+  function clearStore() {
+    try { localStorage.removeItem(STORE_KEY); } catch { /* ignore */ }
+  }
+
+  function toast(message) {
+    if (window.KBOOTH_APP && window.KBOOTH_APP.toast) window.KBOOTH_APP.toast(message);
+  }
+
+  function go(screen) {
+    stopCamera();
+    if (window.KBOOTH_APP && window.KBOOTH_APP.setScreen) window.KBOOTH_APP.setScreen(screen);
+    else window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function showError(node, message) {
+    if (!node) return;
+    if (!message) { node.hidden = true; node.textContent = ''; return; }
+    node.hidden = false;
+    node.textContent = message;
+  }
+
+  function friendly(err) {
+    const raw = (err && (err.message || err.error_description || err.msg)) || '';
+    if (/anonymous|anonymous_provider|Sign-in required/i.test(raw)) {
+      return 'Anonymous sign-in is off. Turn on Authentication → Sign In / Providers → Anonymous sign-ins in Supabase, then reload.';
+    }
+    if (/JWT|Invalid API key|apikey/i.test(raw)) {
+      return 'The Supabase URL or anon key in config.js is not correct.';
+    }
+    if (/row-level security|new row violates|policy/i.test(raw)) {
+      return 'The database refused this change. Check that supabase/schema.sql was run completely.';
+    }
+    if (/bucket not found|Bucket not found/i.test(raw)) {
+      return 'The photo bucket is missing. Run supabase/schema.sql in Supabase.';
+    }
+    if (/Failed to fetch|NetworkError|Load failed/i.test(raw)) {
+      return 'No connection to the server. Check your internet and try again.';
+    }
+    if (/Too many new booths/i.test(raw)) {
+      return 'You made several booths in the last hour. Wait a little and try again.';
+    }
+    if (/expired/i.test(raw)) return raw || 'This session has expired.';
+    return raw || 'Something went wrong. Try again.';
+  }
+
+  function hasConfig() {
+    return !!(CFG.url && CFG.anonKey && /^https?:\/\//.test(CFG.url));
+  }
+
+  function deviceLabel() {
+    const ua = navigator.userAgent;
+    if (/iPhone/.test(ua)) return 'iPhone';
+    if (/iPad/.test(ua)) return 'iPad';
+    if (/Android/.test(ua)) return /Mobile/.test(ua) ? 'Android phone' : 'Android tablet';
+    if (/Macintosh/.test(ua)) return 'Mac';
+    if (/Windows/.test(ua)) return 'Windows computer';
+    return 'This device';
+  }
+
+  function randomHex(bytes) {
+    const buf = new Uint8Array(bytes);
+    crypto.getRandomValues(buf);
+    return Array.from(buf, (b) => b.toString(16).padStart(2, '0')).join('');
+  }
+
+  function dateText(value) {
+    const d = value ? new Date(value) : new Date();
+    if (Number.isNaN(d.getTime())) return '';
+    return `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}`;
+  }
+
+  function invitationUrl(id, token) {
+    const base = `${location.origin}${location.pathname}`;
+    return `${base}?session=${encodeURIComponent(id)}#k=${encodeURIComponent(token)}`;
+  }
+
+  // The host link also carries the guest token, so a host who opens it on a new
+  // device can still show and copy the invitation for their partner.
+  function hostUrl(id, token, joinToken) {
+    const base = invitationUrl(id, token);
+    return joinToken ? `${base}&j=${encodeURIComponent(joinToken)}` : base;
+  }
+
+  function parseInvite(text) {
+    const raw = String(text || '').trim();
+    if (!raw) return null;
+    try {
+      const url = new URL(raw, location.href);
+      const hash = new URLSearchParams(url.hash.replace(/^#/, ''));
+      const id = (url.searchParams.get('session') || '').toUpperCase();
+      const token = hash.get('k') || url.searchParams.get('k') || '';
+      if (id && token) return { id, token };
+      const path = /\/session\/([A-Za-z0-9]{6})\/?$/.exec(url.pathname);
+      if (path && token) return { id: path[1].toUpperCase(), token };
+      if (id) return { id, token: '' };
+    } catch { /* not a URL: maybe a bare id */ }
+    const bare = /^[A-Za-z0-9]{6}$/.exec(raw);
+    if (bare) return { id: bare[0].toUpperCase(), token: '' };
+    return null;
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Supabase client                                                    */
+  /* ------------------------------------------------------------------ */
+
+  async function getClient() {
+    if (state.supabase) return state.supabase;
+    if (!hasConfig()) {
+      throw new Error('Backend not set up. Add your Supabase URL and anon key to config.js. See SUPABASE-SETUP.md.');
+    }
+    let mod;
+    try {
+      mod = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm');
+    } catch {
+      mod = await import('https://esm.sh/@supabase/supabase-js@2');
+    }
+    const client = mod.createClient(CFG.url, CFG.anonKey, {
+      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false },
+    });
+    const { data, error } = await client.auth.getSession();
+    if (error) throw error;
+    if (!data.session) {
+      const anon = await client.auth.signInAnonymously();
+      if (anon.error) throw anon.error;
+    }
+    state.supabase = client;
+    return client;
+  }
+
+  function configNote() {
+    return 'The shared booth needs its backend. Add the Supabase URL and anon key to config.js and run supabase/schema.sql. See SUPABASE-SETUP.md.';
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Data calls                                                         */
+  /* ------------------------------------------------------------------ */
+
+  function remember() {
+    const s = state.session;
+    if (!s.id || !s.token) return;
+    store({
+      id: s.id, role: s.role, token: s.token,
+      joinToken: s.joinToken || null, template: state.template, savedAt: Date.now(),
+    });
+  }
+
+  async function createSession(name) {
+    const client = await getClient();
+    const { data, error } = await client.rpc('booth_create', {
+      p_template: state.template,
+      p_p1_name: name,
+    });
+    if (error) throw error;
+    state.session.id = data.sessionId;
+    state.session.role = 'host';
+    state.session.token = data.hostToken;
+    state.session.joinToken = data.joinToken;
+    state.session.view = null;
+    remember();
+    track('booth_created');
+    return data;
+  }
+
+  // Tiny usage counter. It must never slow down or break a booth.
+  async function track(name) {
+    try {
+      const client = await getClient();
+      await client.from('booth_events').insert({ name, session_id: state.session.id || null });
+    } catch { /* ignore */ }
+  }
+
+  async function openSession(id, token) {
+    const client = await getClient();
+    const { data, error } = await client.rpc('booth_open', { p_id: id, p_token: token });
+    if (error) throw error;
+    state.session.id = id;
+    state.session.token = token;
+    state.session.role = data.role;
+    state.session.view = data;
+    if (data.role === 'guest') state.session.joinToken = token;
+    remember();
+    return data;
+  }
+
+  async function joinSession(name) {
+    const client = await getClient();
+    const { data, error } = await client.rpc('booth_join', {
+      p_id: state.session.id,
+      p_token: state.session.token,
+      p_p2_name: name,
+    });
+    if (error) throw error;
+    state.session.view = data;
+    return data;
+  }
+
+  async function attachPhoto(blob, path) {
+    const client = await getClient();
+    const { data, error } = await client.rpc('booth_attach', {
+      p_id: state.session.id,
+      p_token: state.session.token,
+      p_role: state.session.role,
+      p_path: path,
+      p_bytes: blob.size,
+      p_mime: blob.type || 'image/jpeg',
+    });
+    if (error) throw error;
+    state.session.view = data;
+    return data;
+  }
+
+  function uploadPhoto(blob, path, onProgress) {
+    return new Promise(async (resolve, reject) => {
+      let accessToken = '';
+      try {
+        const client = await getClient();
+        const { data } = await client.auth.getSession();
+        accessToken = data.session ? data.session.access_token : '';
+      } catch (err) { reject(err); return; }
+
+      const xhr = new XMLHttpRequest();
+      xhr.open('POST', `${CFG.url.replace(/\/$/, '')}/storage/v1/object/${BUCKET}/${path}`);
+      xhr.setRequestHeader('authorization', `Bearer ${accessToken}`);
+      xhr.setRequestHeader('apikey', CFG.anonKey);
+      xhr.setRequestHeader('content-type', blob.type || 'image/jpeg');
+      xhr.setRequestHeader('x-upsert', 'false');
+      xhr.setRequestHeader('cache-control', 'max-age=3600');
+      xhr.upload.onprogress = (event) => {
+        if (event.lengthComputable) onProgress(event.loaded / event.total);
+      };
+      xhr.onload = () => {
+        if (xhr.status >= 200 && xhr.status < 300) { resolve(); return; }
+        let message = 'The upload failed.';
+        try {
+          const body = JSON.parse(xhr.responseText || '{}');
+          message = body.message || body.error || message;
+        } catch { /* keep the generic message */ }
+        reject(new Error(message));
+      };
+      xhr.onerror = () => reject(new Error('No connection while uploading. Try again.'));
+      xhr.ontimeout = () => reject(new Error('The upload took too long. Try again.'));
+      xhr.send(blob);
+    });
+  }
+
+  async function signedUrl(path) {
+    if (!path) return '';
+    const client = await getClient();
+    const { data, error } = await client.storage.from(BUCKET).createSignedUrl(path, 3600);
+    if (error) throw error;
+    return data.signedUrl;
+  }
+
+  function loadImage(url) {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.onload = () => resolve(img);
+      img.onerror = () => reject(new Error('A saved photo could not be loaded.'));
+      img.src = url;
+    });
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Realtime + polling                                                 */
+  /* ------------------------------------------------------------------ */
+
+  async function watchSession(onChange) {
+    stopWatching();
+    const s = state.session;
+    try {
+      const client = await getClient();
+      state.channel = client
+        .channel(`booth-${s.id}`)
+        .on('postgres_changes', {
+          event: 'UPDATE', schema: 'public', table: 'booth_sessions', filter: `id=eq.${s.id}`,
+        }, () => { refresh().then(onChange).catch(() => {}); })
+        .subscribe();
+    } catch { /* polling below still works */ }
+
+    state.pollTimer = setInterval(() => {
+      refresh().then(onChange).catch(() => {});
+    }, 6000);
+  }
+
+  function stopWatching() {
+    if (state.channel && state.supabase) {
+      try { state.supabase.removeChannel(state.channel); } catch { /* ignore */ }
+    }
+    state.channel = null;
+    if (state.pollTimer) clearInterval(state.pollTimer);
+    state.pollTimer = null;
+  }
+
+  async function refresh() {
+    const s = state.session;
+    if (!s.id || !s.token) return s.view;
+    const client = await getClient();
+    const { data, error } = await client.rpc('booth_open', { p_id: s.id, p_token: s.token });
+    if (error) throw error;
+    state.session.view = data;
+    return data;
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Camera                                                             */
+  /* ------------------------------------------------------------------ */
+
+  async function listCameras() {
+    try {
+      const devices = await navigator.mediaDevices.enumerateDevices();
+      state.cameras = devices.filter((d) => d.kind === 'videoinput');
+    } catch { state.cameras = []; }
+  }
+
+  async function startCamera() {
+    if (!el.asyncVideo) return;
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      camError('This browser does not give the page a camera.');
+      return;
+    }
+    if (!window.isSecureContext) {
+      camError('The camera needs HTTPS (or localhost). Open the site with https:// and try again.');
+      return;
+    }
+    stopCamera();
+    setCamLoading(true);
+    camError('');
+    const mobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+    const attempts = [
+      { audio: false, video: { facingMode: { ideal: state.facing }, width: { ideal: 1440 }, height: { ideal: 1080 } } },
+      { audio: false, video: { facingMode: state.facing } },
+      { audio: false, video: true },
+    ];
+    let stream = null;
+    let lastErr = null;
+    for (const constraints of attempts) {
+      try {
+        stream = await navigator.mediaDevices.getUserMedia(constraints);
+        break;
+      } catch (err) {
+        lastErr = err;
+        if (['NotAllowedError', 'SecurityError', 'NotFoundError'].includes(err && err.name)) break;
+      }
+    }
+    if (!stream) {
+      setCamLoading(false);
+      camError(cameraMessage(lastErr));
+      return;
+    }
+    state.stream = stream;
+    const track = stream.getVideoTracks()[0];
+    const settings = track ? track.getSettings() : {};
+    if (settings.facingMode) state.facing = settings.facingMode;
+    el.asyncVideo.srcObject = stream;
+    el.asyncVideo.classList.toggle('mirrored', state.facing !== 'environment');
+    try { await el.asyncVideo.play(); } catch { /* autoplay */ }
+    let tries = 0;
+    while (el.asyncVideo.readyState < 2 && tries < 40) {
+      await new Promise((r) => setTimeout(r, 50));
+      tries += 1;
+    }
+    state.cameraStarted = true;
+    setCamLoading(false);
+    if (el.asyncShutter) el.asyncShutter.disabled = false;
+    if (el.asyncCamBadge) {
+      const name = track && track.label ? track.label : (state.facing === 'environment' ? 'Back camera' : 'Front camera');
+      el.asyncCamBadge.textContent = name;
+    }
+    await listCameras();
+    if (el.asyncSwitchCam) {
+      const canSwitch = mobile ? true : state.cameras.length > 1;
+      el.asyncSwitchCam.disabled = !canSwitch;
+      el.asyncSwitchCam.querySelector('small').textContent = mobile ? 'Flip' : 'Switch';
+    }
+  }
+
+  function cameraMessage(err) {
+    const name = err && err.name;
+    if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
+      return 'The camera is blocked. Allow camera access for this site in the address bar, then press “Try again”.';
+    }
+    if (name === 'NotFoundError' || name === 'DevicesNotFoundError') return 'No camera was found on this device.';
+    if (name === 'NotReadableError') return 'Another app is using the camera. Close it, then try again.';
+    return 'The camera could not start. Try again.';
+  }
+
+  function stopCamera() {
+    if (state.stream) {
+      state.stream.getTracks().forEach((track) => track.stop());
+      state.stream = null;
+    }
+    state.cameraStarted = false;
+    if (el.asyncVideo) el.asyncVideo.srcObject = null;
+  }
+
+  async function switchCamera() {
+    if (!state.stream) return;
+    const mobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+    if (mobile) {
+      const before = state.facing;
+      state.facing = state.facing === 'environment' ? 'user' : 'environment';
+      await startCamera();
+      if (state.facing === before && el.asyncCamBadge) toast('This device has one camera.');
+      return;
+    }
+    await listCameras();
+    if (state.cameras.length < 2) { toast('This device has one camera.'); return; }
+    const track = state.stream.getVideoTracks()[0];
+    const current = track ? track.getSettings().deviceId : '';
+    const next = state.cameras.find((c) => c.deviceId !== current);
+    if (!next) return;
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: false,
+        video: { deviceId: { exact: next.deviceId }, width: { ideal: 1440 }, height: { ideal: 1080 } },
+      });
+      if (state.stream) state.stream.getTracks().forEach((t) => t.stop());
+      state.stream = stream;
+      el.asyncVideo.srcObject = stream;
+      await el.asyncVideo.play();
+      if (el.asyncCamBadge) el.asyncCamBadge.textContent = next.label || 'Camera';
+    } catch {
+      toast('The other camera could not start. The first one still works.');
+    }
+  }
+
+  function takeShot() {
+    const video = el.asyncVideo;
+    if (!video || !video.videoWidth) { camError('The camera is not ready yet.'); return; }
+    const ar = 4 / 5;
+    const vw = video.videoWidth;
+    const vh = video.videoHeight;
+    let sw;
+    let sh;
+    if (vw / vh > ar) { sh = vh; sw = vh * ar; } else { sw = vw; sh = vw / ar; }
+    const sx = (vw - sw) / 2;
+    const sy = (vh - sh) / 2;
+    const outW = Math.min(MAX_SIDE, Math.round(sw));
+    const outH = Math.round(outW / ar);
+    const canvas = document.createElement('canvas');
+    canvas.width = outW;
+    canvas.height = outH;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#fdeef1';
+    ctx.fillRect(0, 0, outW, outH);
+    if (state.facing !== 'environment') {
+      ctx.translate(outW, 0);
+      ctx.scale(-1, 1);
+    }
+    ctx.drawImage(video, sx, sy, sw, sh, 0, 0, outW, outH);
+    canvas.toBlob((blob) => {
+      if (!blob) { camError('The photo could not be made. Try again.'); return; }
+      if (state.shotUrl) URL.revokeObjectURL(state.shotUrl);
+      state.shotBlob = blob;
+      state.shotUrl = URL.createObjectURL(blob);
+      el.asyncShot.src = state.shotUrl;
+      el.asyncReview.hidden = false;
+      el.asyncControls.hidden = true;
+      el.asyncReviewActions.hidden = false;
+      el.asyncProgress.hidden = true;
+      stopCamera();
+    }, 'image/jpeg', 0.92);
+  }
+
+  function retake() {
+    state.pendingPath = null;
+    state.uploadedPath = null;
+    state.shotBlob = null;
+    if (state.shotUrl) URL.revokeObjectURL(state.shotUrl);
+    state.shotUrl = null;
+    el.asyncReview.hidden = true;
+    el.asyncReviewActions.hidden = true;
+    el.asyncControls.hidden = false;
+    el.asyncProgress.hidden = true;
+    camError('');
+    startCamera();
+  }
+
+  function setCamLoading(loading) {
+    if (el.asyncCamLoading) el.asyncCamLoading.hidden = !loading;
+    if (el.asyncShutter) el.asyncShutter.disabled = loading;
+  }
+
+  function camError(message) {
+    if (el.asyncCamError) el.asyncCamError.hidden = !message;
+    if (el.asyncCamErrorMsg) el.asyncCamErrorMsg.textContent = message || '';
+    if (message) setCamLoading(false);
+  }
+
+  function setProgress(ratio, label) {
+    if (!el.asyncProgress) return;
+    el.asyncProgress.hidden = false;
+    el.asyncBar.style.width = `${Math.round(clamp01(ratio) * 100)}%`;
+    el.asyncProgressLabel.textContent = label;
+  }
+
+  function clamp01(v) {
+    return Math.max(0, Math.min(1, v));
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Template picker                                                    */
+  /* ------------------------------------------------------------------ */
+
+  function sharedTemplates() {
+    const all = window.KBOOTH_LDR ? window.KBOOTH_LDR.TEMPLATES : [];
+    return all.filter((tpl) => tpl.shots && tpl.shots.A === 1 && tpl.shots.B === 1);
+  }
+
+  function buildTemplateGrid() {
+    if (!el.asyncTemplateGrid || !window.KBOOTH_LDR) return;
+    const list = sharedTemplates();
+    if (!list.length) {
+      el.asyncTemplateGrid.innerHTML = '';
+      return;
+    }
+    if (!list.some((tpl) => tpl.id === state.template)) state.template = list[0].id;
+    el.asyncTemplateGrid.innerHTML = '';
+    list.forEach((tpl) => {
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = 'async-tpl';
+      card.dataset.id = tpl.id;
+      card.setAttribute('role', 'option');
+      card.setAttribute('aria-pressed', String(tpl.id === state.template));
+      const canvas = window.KBOOTH_LDR.render(tpl.id, 150, {
+        names: { A: el.asyncCreateName && el.asyncCreateName.value.trim() || 'You', B: 'Partner' },
+      });
+      const img = new Image();
+      img.src = canvas.toDataURL('image/png');
+      img.alt = '';
+      img.width = canvas.width;
+      img.height = canvas.height;
+      card.appendChild(img);
+      const label = document.createElement('span');
+      label.textContent = tpl.name;
+      card.appendChild(label);
+      el.asyncTemplateGrid.appendChild(card);
+    });
+    syncPickedTemplate();
+  }
+
+  function syncPickedTemplate() {
+    if (el.asyncPickedTemplate && window.KBOOTH_LDR) {
+      el.asyncPickedTemplate.textContent = window.KBOOTH_LDR.byId(state.template).name;
+    }
+    if (el.asyncTemplateGrid) {
+      Array.from(el.asyncTemplateGrid.children).forEach((node) => {
+        node.setAttribute('aria-pressed', String(node.dataset.id === state.template));
+      });
+    }
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Screen: create                                                     */
+  /* ------------------------------------------------------------------ */
+
+  function openCreate() {
+    showError(el.asyncCreateNote, '');
+    const saved = readStore();
+    if (el.asyncResumeCard) {
+      const resume = saved && saved.id && saved.role === 'host' && saved.token;
+      el.asyncResumeCard.hidden = !resume;
+      if (resume && el.asyncResumeText) {
+        el.asyncResumeText.textContent = `You have an open booth (${saved.id}). Open it to see the invitation link and status.`;
+      }
+    }
+    buildTemplateGrid();
+    if (!hasConfig()) showError(el.asyncCreateNote, configNote());
+    go('async-create');
+  }
+
+  async function startHostCamera() {
+    const name = (el.asyncCreateName.value || '').trim();
+    if (!hasConfig()) { showError(el.asyncCreateNote, configNote()); return; }
+    if (!name) { showError(el.asyncCreateNote, 'Add your name first.'); return; }
+    if (state.busy) return;
+    state.busy = true;
+    showError(el.asyncCreateNote, '');
+    el.asyncCreateStart.disabled = true;
+    el.asyncCreateStart.textContent = 'Making your booth…';
+    try {
+      const open = state.session;
+      const reuse = open.id && open.role === 'host' && open.token
+        && (!open.view || open.view.status === 'WAITING_FOR_PARTNER_1');
+      if (!reuse) await createSession(name);
+      state.session.view = { templateId: state.template, p1Name: name, status: 'WAITING_FOR_PARTNER_1' };
+      openCapture('host');
+    } catch (err) {
+      showError(el.asyncCreateNote, friendly(err));
+      el.asyncCreateStart.disabled = false;
+      el.asyncCreateStart.textContent = 'Open my camera →';
+    } finally {
+      state.busy = false;
+    }
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Screen: capture                                                    */
+  /* ------------------------------------------------------------------ */
+
+  function openCapture(role) {
+    const view = state.session.view || {};
+    if (el.asyncCaptureTitle) el.asyncCaptureTitle.textContent = 'Your photo';
+    if (el.asyncCaptureHint) {
+      el.asyncCaptureHint.textContent = role === 'host'
+        ? 'This photo is saved for your partner to complete.'
+        : 'Your partner already saved theirs. Add yours to finish the strip.';
+    }
+    if (el.asyncCaptureStep) {
+      el.asyncCaptureStep.textContent = view.p1Name
+        ? `${view.p1Name} & you · shared booth`
+        : 'Shared booth';
+    }
+    state.pendingPath = null;
+    state.uploadedPath = null;
+    el.asyncReview.hidden = true;
+    el.asyncReviewActions.hidden = true;
+    el.asyncControls.hidden = false;
+    el.asyncProgress.hidden = true;
+    el.asyncBar.style.width = '0%';
+    camError('');
+    go('async-capture');
+    startCamera();
+  }
+
+  async function saveShot() {
+    if (state.saving || !state.shotBlob) return;
+    state.saving = true;
+    showError(el.asyncError, '');
+    el.asyncSavePhoto.disabled = true;
+    el.asyncRetake.disabled = true;
+    const role = state.session.role;
+    const blob = state.shotBlob;
+    const path = state.pendingPath
+      || `${state.session.id}/${role}/${randomHex(16)}.${blob.type === 'image/png' ? 'png' : 'jpg'}`;
+    state.pendingPath = path;
+    try {
+      setProgress(0.02, 'Uploading your photo…');
+      if (!state.uploadedPath) {
+        await uploadPhoto(blob, path, (ratio) => setProgress(ratio, `Uploading your photo… ${Math.round(ratio * 100)}%`));
+        state.uploadedPath = path;
+      }
+      setProgress(0.97, 'Saving it to your session…');
+      const view = await attachPhoto(blob, path);
+      state.pendingPath = null;
+      state.uploadedPath = null;
+      setProgress(1, 'Saved.');
+      state.shotBlob = null;
+      track(role === 'host' ? 'p1_saved' : 'p2_saved');
+      if (state.shotUrl) URL.revokeObjectURL(state.shotUrl);
+      state.shotUrl = null;
+      if (el.asyncShot) el.asyncShot.removeAttribute('src');
+      el.asyncProgress.hidden = true;
+      el.asyncSavePhoto.disabled = false;
+      el.asyncRetake.disabled = false;
+      state.saving = false;
+
+      if (view.status === 'COMPLETED') {
+        openFinal(view);
+      } else if (role === 'host') {
+        openInvite(view);
+      } else {
+        openFinal(view);
+      }
+      return;
+    } catch (err) {
+      showError(el.asyncError, friendly(err));
+      if (state.uploadedPath) {
+        showError(el.asyncError, 'The photo uploaded but the session did not save it. Press “Save my photo” again to retry.');
+      }
+      state.saving = false;
+      el.asyncSavePhoto.disabled = false;
+      el.asyncRetake.disabled = false;
+      if (el.asyncProgress) el.asyncProgress.hidden = true;
+    }
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Screen: invitation (Partner 1)                                     */
+  /* ------------------------------------------------------------------ */
+
+  async function openInvite(view) {
+    const s = state.session;
+    // Recover the guest token from this device if the link that opened here
+    // did not carry it (for example, an old host link).
+    if (!s.joinToken) {
+      const saved = readStore();
+      if (saved && saved.id === s.id && saved.joinToken) s.joinToken = saved.joinToken;
+    }
+    state.session.view = view || state.session.view;
+    const current = state.session.view || {};
+    const url = s.joinToken ? invitationUrl(s.id, s.joinToken) : '';
+    s.joinUrl = url;
+    if (el.asyncInviteLink) el.asyncInviteLink.value = url;
+    if (!s.joinToken) {
+      showError(el.asyncInviteError, 'This device lost the invitation key. Start a new booth to get a new link.');
+    }
+    if (el.asyncInviteMeta && window.KBOOTH_LDR) {
+      el.asyncInviteMeta.textContent = `Template: ${window.KBOOTH_LDR.byId(current.templateId || state.template).name} · Session ${s.id}`;
+    }
+    if (el.asyncOwnLinkBox) {
+      const mine = s.role === 'host' && s.token ? hostUrl(s.id, s.token, s.joinToken) : '';
+      el.asyncOwnLinkBox.hidden = !mine;
+      if (el.asyncHostLink) el.asyncHostLink.value = mine;
+    }
+    await paintStatus(current);
+    if (el.asyncOwnerPhoto && current.p1Photo && el.asyncOwnerPhoto.dataset.path !== current.p1Photo) {
+      try {
+        el.asyncOwnerPhoto.src = await signedUrl(current.p1Photo);
+        el.asyncOwnerPhoto.dataset.path = current.p1Photo;
+      } catch { /* keep the placeholder */ }
+    }
+    go('async-invite');
+    if (current.status !== 'COMPLETED' && current.status !== 'EXPIRED') {
+      watchSession(() => paintStatus(state.session.view));
+    }
+  }
+
+  async function paintStatus(view) {
+    if (!view) return;
+    const tr = window.KBOOTH_TR || ((text) => text);
+    const text = tr(STATUS_TEXT[view.status] || 'Waiting.');
+    if (el.asyncStatus) {
+      el.asyncStatus.textContent = text;
+      el.asyncStatus.dataset.status = view.status;
+    }
+    if (el.asyncOwnerCaption) {
+      el.asyncOwnerCaption.textContent = text;
+    }
+    const done = view.status === 'COMPLETED';
+    if (el.asyncFinalCta) el.asyncFinalCta.hidden = !done;
+    if (done && view.p2Photo && el.asyncGuestThumb && el.asyncGuestThumb.dataset.path !== view.p2Photo) {
+      try {
+        el.asyncGuestThumb.src = await signedUrl(view.p2Photo);
+        el.asyncGuestThumb.dataset.path = view.p2Photo;
+        el.asyncGuestThumb.hidden = false;
+      } catch { /* the strip below still shows both photos */ }
+    }
+    if (view.status === 'EXPIRED' && el.asyncInviteError) {
+      showError(el.asyncInviteError, 'This session expired before your partner added a photo. Start a new booth to make a strip.');
+    }
+    // COMPLETED and EXPIRED are the last states: stop asking the server.
+    if (done || view.status === 'EXPIRED') stopWatching();
+  }
+
+  async function copyText(value, okMessage) {
+    if (!value) { toast('No invitation link on this device. Start a new booth.'); return; }
+    try {
+      await navigator.clipboard.writeText(value);
+      toast(okMessage);
+    } catch {
+      const helper = document.createElement('textarea');
+      helper.value = value;
+      helper.setAttribute('readonly', '');
+      helper.style.position = 'fixed';
+      helper.style.opacity = '0';
+      document.body.appendChild(helper);
+      helper.select();
+      try { document.execCommand('copy'); toast(okMessage); } catch { toast('Copy the link by hand.'); }
+      helper.remove();
+    }
+  }
+
+  function copyLink() {
+    return copyText(el.asyncInviteLink.value, 'Invitation link copied.');
+  }
+
+  function copyHostLink() {
+    return copyText(el.asyncHostLink.value, 'Your own link is copied. Keep it private too.');
+  }
+
+  async function shareLink() {
+    const value = el.asyncInviteLink.value;
+    if (!value) { toast('No invitation link on this device. Start a new booth.'); return; }
+    const title = 'Complete our K-BOOTH strip';
+    const text = 'I saved my photo. Add yours and our photobooth is ready ♡';
+    if (navigator.share) {
+      try {
+        await navigator.share({ title, text, url: value });
+        return;
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+      }
+    }
+    copyLink();
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Screen: join (Partner 2)                                           */
+  /* ------------------------------------------------------------------ */
+
+  function detectGuestDevice() {
+    if (el.asyncGuestDevice) {
+      const cam = navigator.mediaDevices && navigator.mediaDevices.getUserMedia
+        ? 'camera ready'
+        : 'no camera';
+      el.asyncGuestDevice.textContent = `${deviceLabel()} · ${cam}`;
+    }
+  }
+
+  async function openJoin(id, token) {
+    showError(el.asyncGuestError, '');
+    showError(el.asyncPasteError, '');
+    detectGuestDevice();
+    if (!id) {
+      if (el.asyncJoinContent) el.asyncJoinContent.hidden = true;
+      if (el.asyncPasteCard) el.asyncPasteCard.hidden = false;
+      if (el.asyncJoinTitle) el.asyncJoinTitle.textContent = 'Open an invitation';
+      go('async-join');
+      return;
+    }
+    if (el.asyncJoinContent) el.asyncJoinContent.hidden = false;
+    if (el.asyncPasteCard) el.asyncPasteCard.hidden = true;
+    go('async-join');
+    if (!token) {
+      if (el.asyncGuestStart) el.asyncGuestStart.disabled = true;
+      if (el.asyncGuestError) showError(el.asyncGuestError, 'The link is missing its private key. Ask your partner to copy the full link again.');
+      return;
+    }
+    if (!hasConfig()) {
+      if (el.asyncGuestStart) el.asyncGuestStart.disabled = true;
+      showError(el.asyncGuestError, configNote());
+      return;
+    }
+    try {
+      const view = await openSession(id, token);
+      track('link_opened');
+      await paintJoin(view);
+    } catch (err) {
+      if (el.asyncGuestStart) el.asyncGuestStart.disabled = true;
+      showError(el.asyncGuestError, friendly(err));
+    }
+  }
+
+  async function paintJoin(view) {
+    state.session.view = view;
+    if (view.status === 'COMPLETED') {
+      openFinal(view);
+      return;
+    }
+    // A host who opens their own link lands on the invitation screen.
+    if (state.session.role === 'host') {
+      openInvite(view);
+      return;
+    }
+    if (view.status === 'EXPIRED') {
+      if (el.asyncJoinTitle) el.asyncJoinTitle.textContent = 'This session expired';
+      if (el.asyncGuestStart) el.asyncGuestStart.disabled = true;
+      showError(el.asyncGuestError, 'This invitation is too old. Ask your partner to start a new booth.');
+    } else if (el.asyncGuestStart) {
+      el.asyncGuestStart.disabled = false;
+    }
+    if (el.asyncWelcome) {
+      el.asyncWelcome.textContent = view.p1Name
+        ? `${view.p1Name} already saved a photo. Add yours to complete the frame.`
+        : 'Add your photo to complete the frame.';
+    }
+    if (el.asyncPartnerName) el.asyncPartnerName.textContent = view.p1Name || '';
+    if (el.asyncJoinTemplate && window.KBOOTH_LDR) {
+      el.asyncJoinTemplate.textContent = window.KBOOTH_LDR.byId(view.templateId).name;
+    }
+    if (el.asyncPartnerPhoto && view.p1Photo) {
+      try {
+        el.asyncPartnerPhoto.src = await signedUrl(view.p1Photo);
+        el.asyncPartnerPhoto.hidden = false;
+      } catch {
+        // A slow first request can fail once. Try a second time before warning.
+        try {
+          await new Promise((resolve) => setTimeout(resolve, 900));
+          el.asyncPartnerPhoto.src = await signedUrl(view.p1Photo);
+          el.asyncPartnerPhoto.hidden = false;
+          showError(el.asyncGuestError, '');
+        } catch {
+          showError(el.asyncGuestError, 'The saved photo could not be shown. Reload the page.');
+        }
+      }
+    }
+    const saved = readStore();
+    if (saved && saved.role === 'guest' && saved.id === view.sessionId && el.asyncGuestName && !el.asyncGuestName.value) {
+      el.asyncGuestName.value = view.p2Name || '';
+    }
+  }
+
+  async function guestStart() {
+    const name = (el.asyncGuestName.value || '').trim();
+    if (!name) { showError(el.asyncGuestError, 'Add your name first.'); return; }
+    if (!hasConfig()) { showError(el.asyncGuestError, configNote()); return; }
+    if (state.busy) return;
+    state.busy = true;
+    el.asyncGuestStart.disabled = true;
+    el.asyncGuestStart.textContent = 'Saving your name…';
+    try {
+      const view = await joinSession(name);
+      state.session.view = view;
+      el.asyncGuestStart.disabled = false;
+      el.asyncGuestStart.textContent = 'Turn on my camera →';
+      openCapture('guest');
+    } catch (err) {
+      showError(el.asyncGuestError, friendly(err));
+      el.asyncGuestStart.disabled = false;
+      el.asyncGuestStart.textContent = 'Turn on my camera →';
+    } finally {
+      state.busy = false;
+    }
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Screen: final                                                      */
+  /* ------------------------------------------------------------------ */
+
+  async function openFinal(view) {
+    state.session.view = view || state.session.view;
+    const s = state.session.view;
+    if (!s) return;
+    state.finalCanvas = null;
+    if (el.asyncFinalCanvas) {
+      el.asyncFinalCanvas.width = 1;
+      el.asyncFinalCanvas.height = 1;
+    }
+    if (el.asyncFinalNames) {
+      el.asyncFinalNames.textContent = [s.p1Name, s.p2Name].filter(Boolean).join(' & ');
+    }
+    if (el.asyncFinalMeta) {
+      const tpl = window.KBOOTH_LDR ? window.KBOOTH_LDR.byId(s.templateId) : null;
+      el.asyncFinalMeta.textContent = `${tpl ? tpl.name : 'Shared template'} · session ${s.sessionId} · saved ${dateText(s.completedAt || s.createdAt)}`;
+    }
+    go('async-final');
+    if (!s.p1Photo || !s.p2Photo) {
+      showError(el.asyncFinalError, 'Both photos are not saved yet. Come back to this link later.');
+      return;
+    }
+    try {
+      const [p1Url, p2Url] = await Promise.all([signedUrl(s.p1Photo), signedUrl(s.p2Photo)]);
+      const [p1, p2] = await Promise.all([loadImage(p1Url), loadImage(p2Url)]);
+      const tpl = window.KBOOTH_LDR.byId(s.templateId);
+      const width = tpl.designW >= 800 ? 1800 : 1500;
+      const canvas = window.KBOOTH_LDR.render(s.templateId, width, {
+        names: { A: s.p1Name || 'Partner A', B: s.p2Name || 'Partner B' },
+        dateText: dateText(s.completedAt || s.createdAt),
+        caption: '',
+        photos: {
+          A: [{ id: 'p1', img: p1 }],
+          B: [{ id: 'p2', img: p2 }],
+        },
+      });
+      const target = el.asyncFinalCanvas;
+      target.width = canvas.width;
+      target.height = canvas.height;
+      target.getContext('2d').drawImage(canvas, 0, 0);
+      state.finalCanvas = canvas;
+      showError(el.asyncFinalError, '');
+    } catch (err) {
+      showError(el.asyncFinalError, friendly(err));
+    }
+    if (s.status !== 'COMPLETED' && s.status !== 'EXPIRED') {
+      watchSession((next) => {
+        if (next && next.status === 'COMPLETED') openFinal(next);
+      });
+    }
+  }
+
+  function finalBlob() {
+    return new Promise((resolve) => {
+      if (!state.finalCanvas) { resolve(null); return; }
+      state.finalCanvas.toBlob(resolve, 'image/png');
+    });
+  }
+
+  async function downloadFinal() {
+    const blob = await finalBlob();
+    const s = state.session.view;
+    if (!blob || !s) { showError(el.asyncFinalError, 'The strip is not ready yet.'); return; }
+    const name = `k-booth-${(s.p1Name || 'partner-a')}-${(s.p2Name || 'partner-b')}-${s.sessionId}`
+      .replace(/[^a-z0-9-]+/gi, '-').toLowerCase() + '.png';
+    // Phones save to the photo library through the share sheet.
+    if (/Android|iPhone|iPad|iPod/i.test(navigator.userAgent) && navigator.canShare) {
+      const file = new File([blob], name, { type: 'image/png' });
+      if (navigator.canShare({ files: [file] })) {
+        try {
+          await navigator.share({ files: [file], title: 'Our K-BOOTH strip' });
+          track('strip_downloaded');
+          return;
+        } catch (err) {
+          if (err && err.name === 'AbortError') return;
+        }
+      }
+    }
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = name;
+    link.rel = 'noopener';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 6000);
+    track('strip_downloaded');
+  }
+
+  async function shareFinal() {
+    const blob = await finalBlob();
+    const s = state.session.view;
+    if (!blob || !s) { showError(el.asyncFinalError, 'The strip is not ready yet.'); return; }
+    const file = new File([blob], `k-booth-${s.sessionId}.png`, { type: 'image/png' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file], title: 'Our K-BOOTH strip', text: 'One frame, two places ♡' });
+        return;
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+      }
+    }
+    toast('Sharing images is not available here. Use Download PNG.');
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Resume and routing                                                 */
+  /* ------------------------------------------------------------------ */
+
+  async function resume() {
+    const saved = readStore();
+    if (!saved || !saved.id || !saved.token) { openCreate(); return; }
+    try {
+      const view = await openSession(saved.id, saved.token);
+      state.template = view.templateId;
+      if (saved.joinToken) state.session.joinToken = saved.joinToken;
+      if (view.status === 'COMPLETED') openFinal(view);
+      else if (saved.role === 'host') openInvite(view);
+      else openJoin(saved.id, saved.token);
+    } catch (err) {
+      toast(friendly(err));
+      clearStore();
+      openCreate();
+    }
+  }
+
+  async function openFromUrl() {
+    const params = new URLSearchParams(location.search);
+    const hash = new URLSearchParams(location.hash.replace(/^#/, ''));
+    const pathMatch = /\/session\/([A-Za-z0-9]{6})\/?$/.exec(location.pathname);
+    const id = (params.get('session') || (pathMatch && pathMatch[1]) || '').toUpperCase();
+    const token = hash.get('k') || params.get('k') || '';
+    const joinToken = hash.get('j') || '';
+    if (!id) return false;
+    if (joinToken) state.session.joinToken = joinToken;
+    await openJoin(id, token);
+    return true;
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Wiring                                                             */
+  /* ------------------------------------------------------------------ */
+
+  function cache() {
+    const ids = [
+      'asyncCreateName', 'asyncTemplateGrid', 'asyncPickedTemplate', 'asyncCreateStart',
+      'asyncCreateBack', 'asyncCreateNote', 'asyncResumeCard', 'asyncResumeText', 'asyncResumeOpen',
+      'asyncCaptureStep', 'asyncCaptureTitle', 'asyncCaptureHint',
+      'asyncVideo', 'asyncStage', 'asyncCamLoading', 'asyncCamError', 'asyncCamErrorMsg',
+      'asyncCamRetry', 'asyncCamBadge', 'asyncReview', 'asyncShot', 'asyncControls',
+      'asyncSwitchCam', 'asyncShutter', 'asyncReviewActions', 'asyncRetake', 'asyncSavePhoto',
+      'asyncProgress', 'asyncBar', 'asyncProgressLabel', 'asyncError', 'asyncLeave',
+      'asyncInviteLink', 'asyncCopyLink', 'asyncShareLink', 'asyncStatus', 'asyncInviteMeta',
+      'asyncOwnerPhoto', 'asyncOwnerCaption', 'asyncFinalCta', 'asyncOpenFinal',
+      'asyncInviteError', 'asyncInviteHome', 'asyncGuestThumb',
+      'asyncOwnLinkBox', 'asyncHostLink', 'asyncCopyHostLink',
+      'asyncJoinTitle', 'asyncJoinSub', 'asyncJoinContent', 'asyncPartnerPhoto', 'asyncPartnerName',
+      'asyncJoinTemplate', 'asyncWelcome', 'asyncGuestName', 'asyncGuestStart', 'asyncGuestDevice',
+      'asyncGuestError', 'asyncPasteCard', 'asyncPasteLink', 'asyncPasteOpen', 'asyncPasteError',
+      'asyncJoinBack',
+      'asyncFinalCanvas', 'asyncFinalNames', 'asyncFinalMeta', 'asyncDownload', 'asyncShareFinal',
+      'asyncFinalStatus', 'asyncFinalError', 'asyncFinalHome',
+    ];
+    ids.forEach((id) => { el[id] = document.getElementById(id); });
+  }
+
+  function bind() {
+    if (el.asyncTemplateGrid) {
+      el.asyncTemplateGrid.addEventListener('click', (event) => {
+        const card = event.target.closest('.async-tpl');
+        if (!card) return;
+        state.template = card.dataset.id;
+        syncPickedTemplate();
+        buildTemplateGrid();
+      });
+    }
+    if (el.asyncCreateName) {
+      el.asyncCreateName.addEventListener('change', () => buildTemplateGrid());
+    }
+    if (el.asyncCreateStart) el.asyncCreateStart.addEventListener('click', startHostCamera);
+    if (el.asyncCreateBack) el.asyncCreateBack.addEventListener('click', () => go('welcome'));
+    if (el.asyncResumeOpen) el.asyncResumeOpen.addEventListener('click', resume);
+
+    if (el.asyncShutter) el.asyncShutter.addEventListener('click', () => { if (!state.saving) takeShot(); });
+    if (el.asyncSwitchCam) el.asyncSwitchCam.addEventListener('click', switchCamera);
+    if (el.asyncRetake) el.asyncRetake.addEventListener('click', retake);
+    if (el.asyncSavePhoto) el.asyncSavePhoto.addEventListener('click', saveShot);
+    if (el.asyncCamRetry) el.asyncCamRetry.addEventListener('click', startCamera);
+    if (el.asyncLeave) {
+      el.asyncLeave.addEventListener('click', () => {
+        stopCamera();
+        go(state.session.role === 'host' ? 'async-invite' : 'welcome');
+      });
+    }
+
+    if (el.asyncCopyLink) el.asyncCopyLink.addEventListener('click', copyLink);
+    if (el.asyncCopyHostLink) el.asyncCopyHostLink.addEventListener('click', copyHostLink);
+    if (el.asyncShareLink) el.asyncShareLink.addEventListener('click', shareLink);
+    if (el.asyncOpenFinal) {
+      el.asyncOpenFinal.addEventListener('click', async () => {
+        try {
+          const view = await refresh();
+          openFinal(view);
+        } catch (err) { showError(el.asyncInviteError, friendly(err)); }
+      });
+    }
+    if (el.asyncInviteHome) {
+      el.asyncInviteHome.addEventListener('click', () => { stopWatching(); go('welcome'); });
+    }
+
+    if (el.asyncGuestStart) el.asyncGuestStart.addEventListener('click', guestStart);
+    if (el.asyncJoinBack) el.asyncJoinBack.addEventListener('click', () => { stopWatching(); go('welcome'); });
+    if (el.asyncPasteOpen) {
+      el.asyncPasteOpen.addEventListener('click', () => {
+        const parsed = parseInvite(el.asyncPasteLink.value);
+        if (!parsed || !parsed.token) {
+          showError(el.asyncPasteError, 'That link is not complete. Copy the whole invitation link from your partner.');
+          return;
+        }
+        showError(el.asyncPasteError, '');
+        openJoin(parsed.id, parsed.token);
+      });
+    }
+    if (el.asyncDownload) el.asyncDownload.addEventListener('click', downloadFinal);
+    if (el.asyncShareFinal) el.asyncShareFinal.addEventListener('click', shareFinal);
+    if (el.asyncFinalHome) {
+      el.asyncFinalHome.addEventListener('click', () => { stopWatching(); go('welcome'); });
+    }
+
+    window.addEventListener('pagehide', () => { stopCamera(); stopWatching(); });
+    window.addEventListener('online', () => { if (state.session.view) refresh().then(() => {}).catch(() => {}); });
+  }
+
+  const API = {
+    create: () => { openCreate(); },
+    join: () => { openJoin('', ''); },
+    track,
+    resume,
+  };
+
+  function boot() {
+    if (state.booted) return;
+    state.booted = true;
+    cache();
+    bind();
+    window.KBOOTH_ASYNC = API;
+    track('landing_view');
+    openFromUrl()
+      .then((handled) => { if (!handled) detectGuestDevice(); })
+      .catch((err) => showError(el.asyncGuestError, friendly(err)));
+  }
+
+  // app.js builds its screen cache and shows the landing screen first. Wait for
+  // its ready signal so an invitation link is not overwritten by that screen.
+  function whenReady() {
+    if (window.KBOOTH_APP && window.KBOOTH_APP.ready) { boot(); return; }
+    window.addEventListener('kbooth:ready', boot, { once: true });
+    setTimeout(() => { if (!state.booted) boot(); }, 1500);
+  }
+  if (document.readyState === 'complete') whenReady();
+  else window.addEventListener('load', whenReady, { once: true });
+})();
