@@ -581,13 +581,20 @@
     });
   }
 
+  // A big sensor frame (10 MP and up) makes a large canvas and can stall a
+  // slow phone, so the copied frame keeps a long side of 1920 at most.
+  const MAX_FRAME_SIDE = 1920;
+
   // Copy the whole painted camera frame, with no crop, into a canvas.
   // drawImage uses the frame exactly as the browser paints it, so we never
   // guess an orientation and never cut the view.
   function cameraFrameCanvas(video, mirror) {
-    const w = video.videoWidth;
-    const h = video.videoHeight;
-    if (!w || !h) return null;
+    const vw = video.videoWidth;
+    const vh = video.videoHeight;
+    if (!vw || !vh) return null;
+    const fit = Math.min(1, MAX_FRAME_SIDE / Math.max(vw, vh));
+    const w = Math.max(1, Math.round(vw * fit));
+    const h = Math.max(1, Math.round(vh * fit));
     const canvas = document.createElement('canvas');
     canvas.width = w;
     canvas.height = h;
