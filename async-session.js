@@ -457,6 +457,17 @@
     return canvas;
   }
 
+  // A wide desktop camera inside a 4:5 stage leaves empty bars at the sides.
+  // On desktop, match the stage to the real camera shape so the whole view
+  // fills the card with no empty space. A phone keeps the tall stage.
+  function fitStageToVideo(stage, video, mobile) {
+    if (!stage || !video || mobile) return;
+    const w = video.videoWidth;
+    const h = video.videoHeight;
+    if (!w || !h) return;
+    stage.style.aspectRatio = `${w} / ${h}`;
+  }
+
   async function startCamera() {
     if (!el.asyncVideo) return;
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
@@ -505,6 +516,7 @@
       tries += 1;
     }
     await waitForVideoFrame(el.asyncVideo);
+    fitStageToVideo(el.asyncStage, el.asyncVideo, mobile);
     state.cameraStarted = true;
     setCamLoading(false);
     if (el.asyncShutter) el.asyncShutter.disabled = false;

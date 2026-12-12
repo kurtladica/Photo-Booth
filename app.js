@@ -701,6 +701,17 @@
     await finishCameraStart(stream, target);
   }
 
+  // A wide desktop camera inside a 4:5 stage leaves empty bars at the sides.
+  // On desktop, match the stage to the real camera shape so the whole view
+  // fills the card with no empty space. A phone keeps the tall stage.
+  function fitStageToVideo(stage, video, mobile) {
+    if (!stage || !video || mobile) return;
+    const w = video.videoWidth;
+    const h = video.videoHeight;
+    if (!w || !h) return;
+    stage.style.aspectRatio = `${w} / ${h}`;
+  }
+
   async function finishCameraStart(stream, target) {
     target.srcObject = stream;
     target.classList.toggle('mirrored', state.mirror);
@@ -715,6 +726,9 @@
       tries += 1;
     }
     await waitForVideoFrame(target);
+
+    const env = state.device || (state.device = detectDevice());
+    fitStageToVideo(target.closest('.camera-stage'), target, env.mobile);
 
     const track = stream.getVideoTracks()[0];
     const settings = track ? track.getSettings() : {};
