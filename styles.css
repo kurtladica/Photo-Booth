@@ -443,15 +443,16 @@ canvas { display: block; }
   box-shadow: 0 30px 60px -32px rgba(70, 40, 52, 0.6);
   isolation: isolate;
 }
-#video, #testVideo {
+#video, #testVideo, #asyncVideo {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  /* Show the whole camera view. Cropping it is what looked too zoomed in. */
+  object-fit: contain;
   transition: opacity 0.3s;
 }
-#video.mirrored, #testVideo.mirrored { transform: scaleX(-1); }
+#video.mirrored, #testVideo.mirrored, #asyncVideo.mirrored { transform: scaleX(-1); }
 
 .camera-picker {
   display: flex;

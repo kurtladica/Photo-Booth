@@ -552,7 +552,81 @@
     renderCameraStatus();
   }
 
-  const BASE_VIDEO = { width: { ideal: 1440 }, height: { ideal: 1080 } };
+  // Desktop asks for a wide frame. A phone asks only for the facing mode:
+  // a size request can make a phone crop or zoom its sensor, and then the
+  // browser paints only a small middle part of the view.
+  const BASE_VIDEO = { width: { ideal: 1920 }, height: { ideal: 1080 } };
+
+  // Wait for a real painted frame. Track sizes can be wrong for a moment
+  // after the stream starts, especially on iOS and Android.
+  function waitForVideoFrame(video, timeoutMs = 1200) {
+    return new Promise((resolve) => {
+      let done = false;
+      let poll = null;
+      const finish = () => {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        if (poll) clearInterval(poll);
+        resolve();
+      };
+      const timer = setTimeout(finish, timeoutMs);
+      if (video && typeof video.requestVideoFrameCallback === 'function') {
+        video.requestVideoFrameCallback(finish);
+      } else {
+        poll = setInterval(() => {
+          if (video && video.readyState >= 2 && video.videoWidth > 0) finish();
+        }, 50);
+      }
+    });
+  }
+
+  // Copy the whole painted camera frame, with no crop, into a canvas.
+  // drawImage uses the frame exactly as the browser paints it, so we never
+  // guess an orientation and never cut the view.
+  function cameraFrameCanvas(video, mirror) {
+    const w = video.videoWidth;
+    const h = video.videoHeight;
+    if (!w || !h) return null;
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+    if (mirror) {
+      ctx.translate(w, 0);
+      ctx.scale(-1, 1);
+    }
+    ctx.drawImage(video, 0, 0, w, h);
+    return canvas;
+  }
+
+  // Fit the whole frame into a photo of the given shape. The photo is never
+  // cropped, so the face stays in view. A soft blurred copy fills the edges.
+  function framePhotoCanvas(frame, aspect, maxSide) {
+    const outW = Math.max(1, Math.min(maxSide, frame.width));
+    const outH = Math.max(1, Math.round(outW / aspect));
+    const canvas = document.createElement('canvas');
+    canvas.width = outW;
+    canvas.height = outH;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+    ctx.fillStyle = '#fdeef1';
+    ctx.fillRect(0, 0, outW, outH);
+    const cover = Math.max(outW / frame.width, outH / frame.height) * 1.1;
+    const bw = frame.width * cover;
+    const bh = frame.height * cover;
+    ctx.save();
+    ctx.filter = 'blur(16px)';
+    ctx.globalAlpha = 0.9;
+    ctx.drawImage(frame, (outW - bw) / 2, (outH - bh) / 2, bw, bh);
+    ctx.restore();
+    const scale = Math.min(outW / frame.width, outH / frame.height);
+    const w = frame.width * scale;
+    const h = frame.height * scale;
+    ctx.drawImage(frame, (outW - w) / 2, (outH - h) / 2, w, h);
+    return canvas;
+  }
 
   async function openCamera(deviceId, facing) {
     const target = activeVideo();
@@ -592,10 +666,10 @@
     stopCamera();
     setCameraBusyUi(true);
 
+    const sizePref = env.mobile ? {} : BASE_VIDEO;
     const attempts = [];
-    if (deviceId) attempts.push({ audio: false, video: { deviceId: { exact: deviceId }, ...BASE_VIDEO } });
-    if (env.mobile) attempts.push({ audio: false, video: { facingMode: { ideal: wantFacing }, ...BASE_VIDEO } });
-    attempts.push({ audio: false, video: env.mobile ? { facingMode: { ideal: wantFacing } } : { ...BASE_VIDEO } });
+    if (deviceId) attempts.push({ audio: false, video: { deviceId: { exact: deviceId }, ...sizePref } });
+    attempts.push({ audio: false, video: { facingMode: { ideal: wantFacing }, ...sizePref } });
     attempts.push({ audio: false, video: true });
 
     let stream = null;
@@ -633,6 +707,7 @@
       await sleep(50);
       tries += 1;
     }
+    await waitForVideoFrame(target);
 
     const track = stream.getVideoTracks()[0];
     const settings = track ? track.getSettings() : {};
@@ -884,27 +959,14 @@
     if (!video || !video.videoWidth || !video.videoHeight) {
       throw new Error('The camera is not ready yet.');
     }
-    const ar = 4 / 5;
-    const vw = video.videoWidth;
-    const vh = video.videoHeight;
-    let sw, sh;
-    if (vw / vh > ar) { sh = vh; sw = vh * ar; } else { sw = vw; sh = vw / ar; }
-    const sx = (vw - sw) / 2;
-    const sy = (vh - sh) / 2;
+    await waitForVideoFrame(video);
 
-    const outW = Math.min(1280, Math.round(sw));
-    const outH = Math.round(outW / ar);
-    const canvas = document.createElement('canvas');
-    canvas.width = outW;
-    canvas.height = outH;
-    const ctx = canvas.getContext('2d');
-    ctx.fillStyle = '#fdeef1';
-    ctx.fillRect(0, 0, outW, outH);
-    if (state.mirror) {
-      ctx.translate(outW, 0);
-      ctx.scale(-1, 1);
-    }
-    ctx.drawImage(video, sx, sy, sw, sh, 0, 0, outW, outH);
+    // Keep the whole painted frame. Cropping to the photo shape is what made
+    // the photo look too zoomed in on a phone.
+    const frame = cameraFrameCanvas(video, state.mirror);
+    if (!frame) throw new Error('The camera is not ready yet.');
+    const canvas = framePhotoCanvas(frame, 4 / 5, 1280);
+    if (!canvas) throw new Error('The photo could not be prepared.');
 
     const src = canvas.toDataURL('image/jpeg', 0.94);
     return loadPhoto(src);
