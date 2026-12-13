@@ -549,6 +549,7 @@
       'deleteSticker', 'deselectSticker', 'backToPhotos', 'toSave',
       'finalCanvas', 'downloadStrip', 'downloadHiRes', 'printBtn', 'photoDownloads',
       'downloadPack', 'downloadStory', 'downloadPrint', 'downloadSquare',
+      'shareRow', 'shareStory', 'shareSquare', 'shareHint',
       'backToEdit', 'newSession',
       'toast', 'printArea',
       'ldrBadge', 'openLdr', 'openLdrHero', 'ldrTeaser',
@@ -2248,12 +2249,15 @@
 
   /* ---------------- save screen ---------------- */
   function renderSave() {
+    shareFiles = null;
+    sharePreparing = null;
     const W = 1000;
     const m = layoutMetrics(W);
     el.finalCanvas.width = W;
     el.finalCanvas.height = Math.round(m.H);
     const ctx = el.finalCanvas.getContext('2d');
     drawStrip(ctx, W, true);
+    prepareShareFiles();
 
     el.photoDownloads.innerHTML = '';
     state.photos.forEach((photo, index) => {
@@ -2389,6 +2393,76 @@
       }, index * 650);
     });
     toast('Preparing 3 sizes…');
+  }
+
+  /* ---------------- native share ---------------- */
+  let shareFiles = null;
+  let sharePreparing = null;
+
+  function shareSupported() {
+    if (typeof navigator.share !== 'function' || typeof navigator.canShare !== 'function') return false;
+    try {
+      const probe = new File([new Blob(['probe'])], 'probe.png', { type: 'image/png' });
+      return navigator.canShare({ files: [probe] });
+    } catch { return false; }
+  }
+
+  function setShareReady(ready) {
+    [el.shareStory, el.shareSquare].forEach((btn) => {
+      if (btn) btn.disabled = !ready;
+    });
+  }
+
+  function hideShare() {
+    if (el.shareRow) el.shareRow.hidden = true;
+    if (el.shareHint) el.shareHint.hidden = true;
+    setShareReady(false);
+  }
+
+  // Build both files once, so a tap can open the phone share sheet at once.
+  function prepareShareFiles() {
+    shareFiles = null;
+    sharePreparing = null;
+    if (!shareSupported()) {
+      hideShare();
+      return null;
+    }
+    if (el.shareRow) el.shareRow.hidden = false;
+    if (el.shareHint) el.shareHint.hidden = false;
+    setShareReady(false);
+    const strip = composeStrip(1800, true);
+    sharePreparing = Promise.all(['story', 'square'].map(async (format) => {
+      const canvas = composeShareCanvas(format, strip);
+      const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+      return blob ? new File([blob], stripFilename(SHARE_FORMATS[format].suffix), { type: 'image/png' }) : null;
+    })).then((files) => {
+      shareFiles = { story: files[0], square: files[1] };
+      const ready = Boolean(shareFiles.story && shareFiles.square);
+      if (!ready) hideShare();
+      else setShareReady(true);
+    }).catch(() => {
+      shareFiles = null;
+      hideShare();
+    });
+    return sharePreparing;
+  }
+
+  async function shareSize(format) {
+    const file = shareFiles && shareFiles[format];
+    if (!file) {
+      toast('The share file is not ready. Use the download buttons.');
+      return;
+    }
+    try {
+      await navigator.share({
+        files: [file],
+        title: 'K-BOOTH photo strip',
+        text: 'Our K-BOOTH photo strip',
+      });
+    } catch (error) {
+      if (error && error.name === 'AbortError') return;
+      toast('Sharing did not open. Use the download buttons.');
+    }
   }
 
   function printStrip() {
@@ -3349,6 +3423,8 @@
     el.downloadStory.addEventListener('click', () => downloadShare('story'));
     el.downloadPrint.addEventListener('click', () => downloadShare('print'));
     el.downloadSquare.addEventListener('click', () => downloadShare('square'));
+    el.shareStory.addEventListener('click', () => shareSize('story'));
+    el.shareSquare.addEventListener('click', () => shareSize('square'));
 
     el.newSession.addEventListener('click', () => {
       if (state.photos.length && !window.confirm('Start a new session? The current photos are cleared.')) return;

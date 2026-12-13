@@ -1005,6 +1005,9 @@ input[type="range"]::-moz-range-thumb {
 .pack-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 8px 0 18px; }
 .pack-grid button { padding: 10px 6px; font-size: 0.76rem; line-height: 1.15; }
 .pack-grid button span { display: block; margin-top: 3px; font-size: 0.68rem; color: var(--muted); font-weight: 400; }
+.pack-share { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+.pack-share button { padding: 10px 8px; font-size: 0.78rem; }
+#shareHint { margin: 4px 0 22px; }
 .photo-downloads { display: grid; gap: 8px; }
 .dl-row {
   display: flex;
