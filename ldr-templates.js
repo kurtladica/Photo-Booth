@@ -6,7 +6,7 @@
   const SANS = '"Jost", "Segoe UI", sans-serif';
   const SCRIPT = 'italic ' + SERIF;
 
-  const CATEGORIES = ['All', 'Romantic', 'Vintage', 'Cute', 'Minimalist', 'Seasonal', 'Special'];
+  const CATEGORIES = ['All', 'Romantic', 'Vintage', 'Cute', 'Minimalist', 'Seasonal', 'Special', 'Retro', 'Travel'];
 
   /* ---------------- drawing helpers ---------------- */
   function rr(ctx, x, y, w, h, r) {
@@ -267,6 +267,86 @@
     ctx.fillStyle = '#fff';
     ctx.beginPath();
     ctx.arc(x, y, s * 0.38, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // A dotted flight path that bows up above the two points.
+  function routeLine(ctx, x1, y1, x2, y2, color, opts = {}) {
+    const bow = opts.bow === undefined ? Math.max(24, Math.abs(x2 - x1) * 0.22) : opts.bow;
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = opts.width || 1.8;
+    ctx.setLineDash(opts.dash || [6, 8]);
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.quadraticCurveTo((x1 + x2) / 2, Math.min(y1, y2) - bow, x2, y2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Ticket barcode: a fixed pattern of bars, so every print looks the same.
+  function barcode(ctx, x, y, w, h, color) {
+    ctx.save();
+    ctx.fillStyle = color;
+    let seed = 17;
+    let cursor = 0;
+    while (cursor < w - 3) {
+      seed = (seed * 1103515245 + 12345) % 2147483648;
+      const bar = 1 + (seed % 3);
+      const gap = 1 + ((seed >> 5) % 3);
+      const draw = Math.min(bar, w - cursor);
+      if (draw > 0) ctx.fillRect(x + cursor, y, draw, h);
+      cursor += bar + gap;
+    }
+    ctx.restore();
+  }
+
+  // Round postage stamp with a scalloped, perforated edge.
+  function stampRing(ctx, cx, cy, r, color, opts = {}) {
+    const teeth = opts.teeth || 28;
+    const bump = opts.bump || r * 0.07;
+    ctx.save();
+    ctx.beginPath();
+    for (let i = 0; i <= teeth * 2; i += 1) {
+      const a = (i * Math.PI * 2) / (teeth * 2);
+      const rad = i % 2 === 0 ? r + bump : r;
+      const px = cx + Math.cos(a) * rad;
+      const py = cy + Math.sin(a) * rad;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.fillStyle = opts.fill || 'rgba(255,255,255,0.1)';
+    ctx.fill();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = opts.width || 1.6;
+    ctx.stroke();
+    if (opts.inner !== false) {
+      ctx.beginPath();
+      ctx.arc(cx, cy, Math.max(4, r - bump * 1.8), 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function ribbonBow(ctx, cx, cy, size, color) {
+    ctx.save();
+    ctx.fillStyle = color;
+    [-1, 1].forEach((side) => {
+      ctx.beginPath();
+      ctx.ellipse(cx + side * size * 0.72, cy, size * 0.72, size * 0.44, side * 0.22, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(cx, cy + size * 0.1);
+      ctx.lineTo(cx + side * size * 1.05, cy + size * 1.15);
+      ctx.lineTo(cx + side * size * 0.28, cy + size * 0.9);
+      ctx.closePath();
+      ctx.fill();
+    });
+    ctx.beginPath();
+    ctx.arc(cx, cy, size * 0.3, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
   }
@@ -1593,6 +1673,1121 @@
         // scanlines
         ctx.fillStyle = 'rgba(8,10,18,0.16)';
         for (let y = 0; y < 620; y += 4) ctx.fillRect(0, y, 880, 1);
+      },
+    },
+    {
+      id: 'daily-us',
+      name: 'The Daily Us',
+      category: 'Vintage',
+      desc: 'A front page for two: masthead, headline and a sepia print each.',
+      designW: 640,
+      designH: 900,
+      shots: { A: 1, B: 1 },
+      customBg: false,
+      draw(ctx, d) {
+        ctx.fillStyle = '#f1e8d7';
+        ctx.fillRect(0, 0, 640, 900);
+        grain(ctx, 640, 900, 0.06);
+        label(ctx, 'VOL. I  ·  NO. 1  ·  PRICE: ONE HEART', 320, 46, 7, '#6d5c46', 2.4, 500);
+        fitText(ctx, 'THE DAILY US', 320, 98, 48, SERIF, '#2e2820', 540);
+        ctx.strokeStyle = '#3a3227';
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(44, 124); ctx.lineTo(596, 124); ctx.stroke();
+        ctx.lineWidth = 0.8;
+        ctx.beginPath(); ctx.moveTo(44, 131); ctx.lineTo(596, 131); ctx.stroke();
+        label(ctx, d.dateText, 320, 152, 8, '#6d5c46', 3, 400);
+        fitText(ctx, `${nm(d, 'A')} & ${nm(d, 'B')}`, 320, 198, 30, SERIF, '#2e2820', 520);
+
+        photo(ctx, d, 'A', 0, { x: 62, y: 234, w: 240, h: 300, mat: 4, matColor: '#f8f1e3', radius: 0, shadow: false, filter: 'sepia(0.3) contrast(1.03)', border: 'rgba(70,58,42,0.5)' });
+        photo(ctx, d, 'B', 0, { x: 338, y: 234, w: 240, h: 300, mat: 4, matColor: '#f8f1e3', radius: 0, shadow: false, filter: 'sepia(0.3) contrast(1.03)', border: 'rgba(70,58,42,0.5)' });
+
+        label(ctx, nm(d, 'A'), 182, 568, 9, '#4a3d2c', 3, 500);
+        label(ctx, nm(d, 'B'), 458, 568, 9, '#4a3d2c', 3, 500);
+        const locA = (d.locations && d.locations.A) || 'SOMEWHERE';
+        const locB = (d.locations && d.locations.B) || 'ELSEWHERE';
+        label(ctx, `${locA} — ${locB}`, 320, 592, 7.5, '#7a6752', 2, 400);
+
+        ctx.strokeStyle = 'rgba(58,50,39,0.6)';
+        ctx.lineWidth = 0.8;
+        ctx.beginPath(); ctx.moveTo(44, 612); ctx.lineTo(596, 612); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(320, 630); ctx.lineTo(320, 704); ctx.stroke();
+
+        if (captionOf(d)) fitText(ctx, captionOf(d), 182, 660, 17, SERIF, '#332b21', 236);
+        label(ctx, 'LATEST NEWS', 458, 648, 7, '#7a6752', 3, 500);
+        label(ctx, 'TWO HEARTS, ONE PAGE', 458, 676, 7.5, '#4a3d2c', 2, 400);
+        label(ctx, 'REPORTED FROM BOTH SIDES', 458, 698, 7, '#7a6752', 1.8, 400);
+
+        ctx.strokeStyle = 'rgba(58,50,39,0.6)';
+        ctx.lineWidth = 0.8;
+        ctx.beginPath(); ctx.moveTo(44, 716); ctx.lineTo(596, 716); ctx.stroke();
+        label(ctx, 'K · BOOTH PRESS  ·  PRINTED WITH LOVE', 320, 866, 7, '#7a6752', 2.4, 400);
+      },
+    },
+    {
+      id: 'velvet-candlelight',
+      name: 'Velvet Candlelight',
+      category: 'Romantic',
+      desc: 'Burgundy velvet, a warm candle glow and thin gold lines.',
+      designW: 620,
+      designH: 860,
+      shots: { A: 1, B: 1 },
+      customBg: false,
+      draw(ctx, d) {
+        ctx.fillStyle = '#3a1019';
+        ctx.fillRect(0, 0, 620, 860);
+        const glow = ctx.createRadialGradient(310, 300, 30, 310, 300, 430);
+        glow.addColorStop(0, 'rgba(255,186,120,0.22)');
+        glow.addColorStop(1, 'rgba(255,186,120,0)');
+        ctx.fillStyle = glow;
+        ctx.fillRect(0, 0, 620, 860);
+        ctx.strokeStyle = 'rgba(201,160,106,0.72)';
+        ctx.lineWidth = 1.2;
+        ctx.strokeRect(26, 26, 568, 808);
+        ctx.strokeStyle = 'rgba(201,160,106,0.32)';
+        ctx.strokeRect(34, 34, 552, 792);
+
+        label(ctx, 'BY CANDLELIGHT', 310, 84, 9, '#c9a06a', 5, 500);
+        fitText(ctx, `${nm(d, 'A')} & ${nm(d, 'B')}`, 310, 136, 36, SERIF, '#f3e3cb', 470);
+        heart(ctx, 310, 170, 11, '#c9a06a', 0.9);
+
+        photo(ctx, d, 'A', 0, { x: 58, y: 204, w: 236, h: 304, mat: 8, matColor: '#4a1a24', radius: 4, border: 'rgba(201,160,106,0.7)', borderWidth: 2, rotate: -1.6 });
+        photo(ctx, d, 'B', 0, { x: 326, y: 204, w: 236, h: 304, mat: 8, matColor: '#4a1a24', radius: 4, border: 'rgba(201,160,106,0.7)', borderWidth: 2, rotate: 1.6 });
+
+        label(ctx, nm(d, 'A'), 176, 556, 9.5, '#e2c9a6', 3, 400);
+        label(ctx, nm(d, 'B'), 444, 556, 9.5, '#e2c9a6', 3, 400);
+        star(ctx, 310, 552, 8, '#c9a06a', 4, 0.85, 0);
+
+        if (captionOf(d)) fitText(ctx, captionOf(d), 310, 606, 21, SCRIPT, '#f0dcc0', 460);
+        label(ctx, d.dateText, 310, 640, 9, '#b08f68', 2.8);
+        const loc = locationLine(d);
+        if (loc) label(ctx, loc, 310, 668, 8, '#9e7f5e', 1.8, 400);
+
+        ctx.save();
+        ctx.fillStyle = '#f2e2c4';
+        ctx.fillRect(298, 712, 24, 72);
+        ctx.fillStyle = '#e6cf9f';
+        ctx.beginPath(); ctx.ellipse(310, 712, 12, 4, 0, 0, Math.PI * 2); ctx.fill();
+        const flame = ctx.createRadialGradient(310, 696, 2, 310, 696, 16);
+        flame.addColorStop(0, 'rgba(255,242,200,1)');
+        flame.addColorStop(1, 'rgba(255,180,90,0)');
+        ctx.fillStyle = flame;
+        ctx.beginPath(); ctx.arc(310, 696, 16, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+        label(ctx, 'K · BOOTH  /  CANDLELIGHT', 310, 812, 7, 'rgba(201,160,106,0.55)', 2.4, 400);
+        if (d.decor) {
+          sparkle(ctx, 92, 120, 9, 'rgba(240,210,160,0.7)');
+          sparkle(ctx, 528, 142, 7, 'rgba(240,210,160,0.6)');
+        }
+      },
+    },
+    {
+      id: 'blue-porcelain',
+      name: 'Blue Porcelain',
+      category: 'Vintage',
+      desc: 'Delft blue tiles, cream porcelain and fine gold rims.',
+      designW: 620,
+      designH: 830,
+      shots: { A: 1, B: 1 },
+      customBg: false,
+      draw(ctx, d) {
+        const blue = '#2b4a86';
+        ctx.fillStyle = '#f6f2e7';
+        ctx.fillRect(0, 0, 620, 830);
+        ctx.strokeStyle = 'rgba(43,74,134,0.45)';
+        ctx.lineWidth = 1.4;
+        ctx.strokeRect(24, 24, 572, 782);
+        ctx.setLineDash([2, 7]);
+        ctx.strokeRect(33, 33, 554, 764);
+        ctx.setLineDash([]);
+        [[64, 64], [556, 64], [64, 766], [556, 766]].forEach(([x, y]) => {
+          flower(ctx, x, y, 13, 'rgba(43,74,134,0.45)', 'rgba(43,74,134,0.7)');
+        });
+
+        label(ctx, 'FINE PORCELAIN', 310, 92, 8, '#5b6f9c', 4, 500);
+        fitText(ctx, `${nm(d, 'A')} & ${nm(d, 'B')}`, 310, 140, 34, SERIF, '#1f3a6b', 480);
+
+        [46, 324].forEach((x) => {
+          ctx.save();
+          ctx.fillStyle = '#eaf0fa';
+          ctx.fillRect(x, 180, 250, 320);
+          ctx.strokeStyle = blue;
+          ctx.lineWidth = 2;
+          ctx.strokeRect(x, 180, 250, 320);
+          ctx.strokeStyle = 'rgba(43,74,134,0.35)';
+          ctx.lineWidth = 1;
+          ctx.strokeRect(x + 9, 189, 232, 302);
+          ctx.restore();
+        });
+        photo(ctx, d, 'A', 0, { x: 55, y: 189, w: 232, h: 302, radius: 0, shadow: false, overlay: 'rgba(60,100,170,0.06)' });
+        photo(ctx, d, 'B', 0, { x: 333, y: 189, w: 232, h: 302, radius: 0, shadow: false, overlay: 'rgba(60,100,170,0.06)' });
+
+        label(ctx, nm(d, 'A'), 171, 534, 9, '#28457d', 2.8, 500);
+        label(ctx, nm(d, 'B'), 449, 534, 9, '#28457d', 2.8, 500);
+        heart(ctx, 310, 528, 10, '#2b4a86', 0.6);
+
+        if (captionOf(d)) fitText(ctx, captionOf(d), 310, 588, 20, SCRIPT, '#223c6b', 470);
+        label(ctx, d.dateText, 310, 622, 8.5, '#5b6f9c', 2.6);
+        const loc = locationLine(d);
+        if (loc) label(ctx, loc, 310, 650, 8, '#6b7ea8', 1.7, 400);
+        label(ctx, 'K · BOOTH  /  PORCELAIN', 310, 724, 7, '#7f8fb5', 2.4, 400);
+        if (d.decor) {
+          flower(ctx, 86, 250, 10, 'rgba(43,74,134,0.35)', 'rgba(43,74,134,0.5)');
+          flower(ctx, 534, 690, 10, 'rgba(43,74,134,0.35)', 'rgba(43,74,134,0.5)');
+        }
+      },
+    },
+    {
+      id: 'cherub-romance',
+      name: 'Cherub Romance',
+      category: 'Romantic',
+      desc: 'Ivory arches, ribbon bows and two little cupids.',
+      designW: 620,
+      designH: 860,
+      shots: { A: 1, B: 1 },
+      customBg: false,
+      draw(ctx, d) {
+        ctx.fillStyle = '#fbf2e6';
+        ctx.fillRect(0, 0, 620, 860);
+        ctx.strokeStyle = 'rgba(198,168,120,0.5)';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(26, 26, 568, 808);
+
+        const cupid = (cx, cy, s, color) => {
+          ctx.save();
+          ctx.fillStyle = color;
+          ctx.beginPath(); ctx.arc(cx, cy, s * 0.3, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.ellipse(cx, cy + s * 0.6, s * 0.26, s * 0.36, 0, 0, Math.PI * 2); ctx.fill();
+          [-1, 1].forEach((side) => {
+            ctx.beginPath();
+            ctx.ellipse(cx + side * s * 0.5, cy + s * 0.42, s * 0.34, s * 0.15, side * 0.5, 0, Math.PI * 2);
+            ctx.fill();
+          });
+          ctx.restore();
+        };
+
+        ribbonBow(ctx, 310, 66, 26, 'rgba(214,150,160,0.85)');
+        label(ctx, 'CUPID WROTE THIS', 310, 122, 8.5, '#a48361', 4, 500);
+        fitText(ctx, `${nm(d, 'A')} & ${nm(d, 'B')}`, 310, 172, 34, SERIF, '#6b4a3a', 470);
+
+        [[58, -1.5], [330, 1.5]].forEach(([x, tilt], i) => {
+          ctx.save();
+          ctx.translate(x + 116, 202 + 170);
+          ctx.rotate((tilt * Math.PI) / 180);
+          ctx.translate(-(x + 116), -(202 + 170));
+          ctx.fillStyle = 'rgba(255,252,246,0.9)';
+          arch(ctx, x, 202, 232, 340, 116);
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(198,168,120,0.85)';
+          ctx.lineWidth = 5;
+          arch(ctx, x, 202, 232, 340, 116);
+          ctx.stroke();
+          ctx.restore();
+          photo(ctx, d, i === 0 ? 'A' : 'B', 0, { x: x + 15, y: 217, w: 202, h: 310, radius: 96, mat: 0, shadow: false });
+        });
+
+        label(ctx, nm(d, 'A'), 174, 594, 9.5, '#8a6749', 3, 400);
+        label(ctx, nm(d, 'B'), 446, 594, 9.5, '#8a6749', 3, 400);
+        heart(ctx, 310, 588, 11, '#d69aa2', 0.85);
+
+        if (captionOf(d)) fitText(ctx, captionOf(d), 310, 640, 21, SCRIPT, '#7a5642', 460);
+        label(ctx, d.dateText, 310, 674, 9, '#a48361', 2.8);
+        const loc = locationLine(d);
+        if (loc) label(ctx, loc, 310, 700, 8, '#b29473', 1.8, 400);
+        label(ctx, 'K · BOOTH  /  CHERUB', 310, 800, 7, '#b89c7c', 2.4, 400);
+        if (d.decor) {
+          cupid(96, 520, 22, 'rgba(214,170,120,0.5)');
+          cupid(526, 552, 18, 'rgba(214,170,120,0.45)');
+          sparkle(ctx, 540, 210, 8, 'rgba(198,168,120,0.6)');
+        }
+      },
+    },
+    {
+      id: 'silver-disco',
+      name: 'Silver Disco',
+      category: 'Retro',
+      desc: 'A mirror ball, silver type and a dark dance floor.',
+      designW: 620,
+      designH: 820,
+      shots: { A: 1, B: 1 },
+      customBg: false,
+      draw(ctx, d) {
+        ctx.fillStyle = '#15131c';
+        ctx.fillRect(0, 0, 620, 820);
+        const floor = ctx.createLinearGradient(0, 520, 0, 820);
+        floor.addColorStop(0, 'rgba(90,100,140,0)');
+        floor.addColorStop(1, 'rgba(90,100,140,0.22)');
+        ctx.fillStyle = floor;
+        ctx.fillRect(0, 520, 620, 300);
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(310, 118, 50, 0, Math.PI * 2);
+        ctx.clip();
+        ctx.fillStyle = '#c9d1e2';
+        ctx.fillRect(258, 66, 104, 104);
+        ctx.strokeStyle = 'rgba(38,42,58,0.55)';
+        ctx.lineWidth = 1.2;
+        for (let x = 258; x <= 362; x += 13) {
+          ctx.beginPath(); ctx.moveTo(x, 66); ctx.lineTo(x, 170); ctx.stroke();
+        }
+        for (let y = 66; y <= 170; y += 13) {
+          ctx.beginPath(); ctx.moveTo(258, y); ctx.lineTo(362, y); ctx.stroke();
+        }
+        ctx.restore();
+        ctx.strokeStyle = 'rgba(210,220,240,0.35)';
+        ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(310, 20); ctx.lineTo(310, 68); ctx.stroke();
+
+        fitText(ctx, `${nm(d, 'A')} & ${nm(d, 'B')}`, 310, 216, 34, SANS, '#e6ecf8', 470);
+        label(ctx, 'DISCO  ·  AFTER HOURS', 310, 248, 8.5, '#8e9ab6', 4, 500);
+
+        photo(ctx, d, 'A', 0, { x: 54, y: 280, w: 240, h: 300, mat: 6, matColor: '#22212c', radius: 3, border: 'rgba(200,212,236,0.75)', borderWidth: 1.5, rotate: -1.4 });
+        photo(ctx, d, 'B', 0, { x: 326, y: 280, w: 240, h: 300, mat: 6, matColor: '#22212c', radius: 3, border: 'rgba(200,212,236,0.75)', borderWidth: 1.5, rotate: 1.4 });
+
+        label(ctx, nm(d, 'A'), 174, 632, 10, '#cfd8ea', 3, 500);
+        label(ctx, nm(d, 'B'), 446, 632, 10, '#cfd8ea', 3, 500);
+        star(ctx, 310, 628, 9, '#dfe6f4', 4, 0.9, 0);
+
+        if (captionOf(d)) fitText(ctx, captionOf(d), 310, 680, 20, SCRIPT, '#c6d0e6', 460);
+        label(ctx, d.dateText, 310, 712, 9, '#8e9ab6', 2.8);
+        const loc = locationLine(d);
+        if (loc) label(ctx, loc, 310, 738, 8, '#7b87a4', 1.8, 400);
+        label(ctx, 'K · BOOTH  /  SILVER', 310, 782, 7, '#6d7893', 2.6, 400);
+        if (d.decor) {
+          sparkle(ctx, 84, 210, 10, 'rgba(220,230,250,0.8)');
+          sparkle(ctx, 540, 250, 7, 'rgba(220,230,250,0.65)');
+          star(ctx, 96, 690, 6, 'rgba(200,212,236,0.7)', 5, 0.8);
+          star(ctx, 528, 664, 5, 'rgba(200,212,236,0.6)', 5, 0.7);
+        }
+      },
+    },
+    {
+      id: 'purikura',
+      name: 'Purikura',
+      category: 'Cute',
+      desc: 'A Japanese sticker booth: doodle eyes, bubbles and sparkles.',
+      designW: 620,
+      designH: 830,
+      shots: { A: 1, B: 1 },
+      customBg: false,
+      draw(ctx, d) {
+        const bg = ctx.createLinearGradient(0, 0, 620, 830);
+        bg.addColorStop(0, '#ffe4ef');
+        bg.addColorStop(0.45, '#fff3cd');
+        bg.addColorStop(1, '#e6e1ff');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, 620, 830);
+
+        const bubble = (cx, cy, text, w) => {
+          ctx.save();
+          ctx.fillStyle = '#fffdfb';
+          fillRR(ctx, cx - w / 2, cy - 20, w, 40, 20, '#fffdfb');
+          ctx.beginPath();
+          ctx.moveTo(cx - 12, cy + 19);
+          ctx.lineTo(cx + 2, cy + 36);
+          ctx.lineTo(cx + 14, cy + 19);
+          ctx.closePath();
+          ctx.fill();
+          fitText(ctx, text, cx, cy, 15, SANS, '#b5537a', w - 24);
+          ctx.restore();
+        };
+        bubble(176, 120, nm(d, 'A'), 190);
+        bubble(444, 120, nm(d, 'B'), 190);
+        fitText(ctx, 'PURIKURA', 310, 66, 40, SERIF, '#d9538a', 460);
+
+        photo(ctx, d, 'A', 0, { x: 62, y: 186, w: 226, h: 300, mat: 9, matColor: '#fffdfb', radius: 24, border: 'rgba(217,83,138,0.5)', borderWidth: 3, rotate: -2 });
+        photo(ctx, d, 'B', 0, { x: 332, y: 186, w: 226, h: 300, mat: 9, matColor: '#fffdfb', radius: 24, border: 'rgba(217,83,138,0.5)', borderWidth: 3, rotate: 2 });
+
+        // doodle eyes
+        [[120, 232], [510, 232], [120, 286], [510, 286]].forEach(([x, y], i) => {
+          ctx.save();
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath(); ctx.arc(x, y, 15, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#3b2b38';
+          ctx.beginPath(); ctx.arc(x + (i % 2 ? 3 : -3), y + 2, 7, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath(); ctx.arc(x + (i % 2 ? 5 : -1), y - 2, 2.6, 0, Math.PI * 2); ctx.fill();
+          ctx.restore();
+        });
+
+        heart(ctx, 310, 534, 16, '#f08cb0', 0.9);
+        if (captionOf(d)) fitText(ctx, captionOf(d), 310, 590, 21, SCRIPT, '#b5537a', 470);
+        label(ctx, d.dateText, 310, 626, 9, '#c4708f', 2.8);
+        const loc = locationLine(d);
+        if (loc) label(ctx, loc, 310, 654, 8, '#c98aa4', 1.8, 400);
+        label(ctx, 'K · BOOTH  /  PURIKURA', 310, 760, 7, '#cf8ea8', 2.6, 400);
+        if (d.decor) {
+          sparkle(ctx, 60, 170, 14, '#ffb2cf', 0.9);
+          sparkle(ctx, 560, 200, 11, '#ffcf7a', 0.9);
+          sparkle(ctx, 92, 560, 10, '#b9a8ff', 0.8);
+          star(ctx, 548, 600, 8, '#ffb2cf', 5, 0.85);
+        }
+      },
+    },
+    {
+      id: 'pastel-dreams',
+      name: 'Pastel Dreams',
+      category: 'Cute',
+      desc: 'Lilac haze, soft bows and a dust of stars.',
+      designW: 620,
+      designH: 820,
+      shots: { A: 1, B: 1 },
+      customBg: false,
+      draw(ctx, d) {
+        const bg = ctx.createLinearGradient(0, 0, 0, 820);
+        bg.addColorStop(0, '#f1e6ff');
+        bg.addColorStop(0.5, '#ffeaf4');
+        bg.addColorStop(1, '#e7f0ff');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, 620, 820);
+
+        const haze = ctx.createRadialGradient(310, 300, 40, 310, 300, 340);
+        haze.addColorStop(0, 'rgba(255,255,255,0.6)');
+        haze.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.fillStyle = haze;
+        ctx.fillRect(0, 0, 620, 820);
+
+        ribbonBow(ctx, 310, 62, 22, 'rgba(196,166,222,0.8)');
+        fitText(ctx, 'pastel dreams', 310, 130, 42, SCRIPT, '#8d6fa8', 470);
+        label(ctx, `${nm(d, 'A')}  ✧  ${nm(d, 'B')}`, 310, 166, 9, '#a58cb8', 2.8, 500);
+
+        photo(ctx, d, 'A', 0, { x: 60, y: 204, w: 232, h: 306, mat: 8, matColor: '#fffdfb', radius: 18, border: 'rgba(196,166,222,0.55)', rotate: -1.8 });
+        photo(ctx, d, 'B', 0, { x: 328, y: 204, w: 232, h: 306, mat: 8, matColor: '#fffdfb', radius: 18, border: 'rgba(196,166,222,0.55)', rotate: 1.8 });
+
+        heart(ctx, 310, 550, 12, '#cf9fd0', 0.8);
+        label(ctx, nm(d, 'A'), 176, 556, 9, '#8d76a4', 3, 400);
+        label(ctx, nm(d, 'B'), 444, 556, 9, '#8d76a4', 3, 400);
+
+        if (captionOf(d)) fitText(ctx, captionOf(d), 310, 610, 21, SCRIPT, '#8a6ba3', 470);
+        label(ctx, d.dateText, 310, 644, 9, '#a58cb8', 2.8);
+        const loc = locationLine(d);
+        if (loc) label(ctx, loc, 310, 670, 8, '#b3a0c4', 1.8, 400);
+        label(ctx, 'K · BOOTH  /  DREAMS', 310, 768, 7, '#b9a8ca', 2.6, 400);
+        if (d.decor) {
+          star(ctx, 76, 262, 9, '#c9a9e4', 5, 0.85);
+          star(ctx, 548, 236, 7, '#e0b6d0', 5, 0.8);
+          sparkle(ctx, 92, 640, 9, '#cfb6e6', 0.85);
+          sparkle(ctx, 528, 600, 7, '#e3bcd4', 0.8);
+          star(ctx, 310, 700, 6, '#c9a9e4', 5, 0.7);
+        }
+      },
+    },
+    {
+      id: 'chrome-y2k',
+      name: 'Chrome Y2K',
+      category: 'Retro',
+      desc: 'Liquid silver, blue highlights and chunky Y2K type.',
+      designW: 620,
+      designH: 850,
+      shots: { A: 1, B: 1 },
+      customBg: false,
+      draw(ctx, d) {
+        const bg = ctx.createLinearGradient(0, 0, 620, 850);
+        bg.addColorStop(0, '#eef2f9');
+        bg.addColorStop(0.28, '#aab5ca');
+        bg.addColorStop(0.48, '#f4f7fc');
+        bg.addColorStop(0.7, '#9dabc4');
+        bg.addColorStop(1, '#dbe3f1');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, 620, 850);
+
+        ctx.save();
+        ctx.globalAlpha = 0.35;
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.ellipse(120, 120, 150, 90, -0.4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.ellipse(500, 700, 170, 110, 0.3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        fitText(ctx, 'CHROME', 310, 82, 34, SANS, '#39445c', 480);
+        fitText(ctx, `${nm(d, 'A')} & ${nm(d, 'B')}`, 310, 130, 30, SANS, '#2b333f', 470);
+        label(ctx, 'ONLINE  ·  2000', 310, 162, 8.5, '#4d5a72', 4, 500);
+
+        photo(ctx, d, 'A', 0, { x: 56, y: 196, w: 240, h: 306, mat: 7, matColor: '#cfd8e8', radius: 6, border: '#3d4859', borderWidth: 2, rotate: -1.2 });
+        photo(ctx, d, 'B', 0, { x: 324, y: 196, w: 240, h: 306, mat: 7, matColor: '#cfd8e8', radius: 6, border: '#3d4859', borderWidth: 2, rotate: 1.2 });
+
+        label(ctx, nm(d, 'A'), 176, 540, 9.5, '#39445c', 3, 500);
+        label(ctx, nm(d, 'B'), 444, 540, 9.5, '#39445c', 3, 500);
+        star(ctx, 310, 536, 8, '#5b6880', 4, 0.9, 0);
+
+        if (captionOf(d)) fitText(ctx, captionOf(d), 310, 592, 20, SCRIPT, '#354052', 470);
+        label(ctx, d.dateText, 310, 626, 9, '#4d5a72', 2.8);
+        const loc = locationLine(d);
+        if (loc) label(ctx, loc, 310, 652, 8, '#5d6b85', 1.8, 400);
+        label(ctx, 'K · BOOTH  /  Y2K', 310, 780, 7, '#5d6b85', 2.8, 500);
+        if (d.decor) {
+          sparkle(ctx, 70, 210, 9, 'rgba(255,255,255,0.9)');
+          sparkle(ctx, 552, 190, 7, 'rgba(255,255,255,0.85)');
+        }
+      },
+    },
+    {
+      id: 'old-money',
+      name: 'Old Money',
+      category: 'Minimalist',
+      desc: 'Cream paper, forest green and a quiet gold rule.',
+      designW: 600,
+      designH: 790,
+      shots: { A: 1, B: 1 },
+      customBg: true,
+      decor: false,
+      palette: ['#f4f0e4', '#f8f5ec', '#eee9da', '#f2eee2', '#f6f2e7'],
+      draw(ctx, d) {
+        ctx.fillStyle = d.bg || '#f4f0e4';
+        ctx.fillRect(0, 0, 600, 790);
+        ctx.strokeStyle = 'rgba(186,155,94,0.65)';
+        ctx.lineWidth = 1.2;
+        ctx.strokeRect(30, 30, 540, 730);
+        ctx.strokeStyle = 'rgba(186,155,94,0.35)';
+        ctx.lineWidth = 0.8;
+        ctx.strokeRect(37, 37, 526, 716);
+
+        label(ctx, 'THE TWO OF US', 300, 78, 8, '#6a7a62', 5, 500);
+        fitText(ctx, `${nm(d, 'A')} & ${nm(d, 'B')}`, 300, 126, 32, SERIF, '#2e3d2f', 440);
+        ctx.strokeStyle = 'rgba(186,155,94,0.55)';
+        ctx.lineWidth = 0.8;
+        ctx.beginPath(); ctx.moveTo(210, 156); ctx.lineTo(390, 156); ctx.stroke();
+
+        photo(ctx, d, 'A', 0, { x: 70, y: 186, w: 214, h: 282, mat: 5, matColor: '#faf7ef', radius: 0, shadow: false, border: 'rgba(60,74,58,0.45)' });
+        photo(ctx, d, 'B', 0, { x: 316, y: 186, w: 214, h: 282, mat: 5, matColor: '#faf7ef', radius: 0, shadow: false, border: 'rgba(60,74,58,0.45)' });
+
+        label(ctx, nm(d, 'A'), 177, 500, 9, '#3f5141', 3, 400);
+        label(ctx, nm(d, 'B'), 423, 500, 9, '#3f5141', 3, 400);
+
+        if (captionOf(d)) fitText(ctx, captionOf(d), 300, 552, 20, SERIF, '#334233', 440);
+        label(ctx, d.dateText, 300, 588, 8.5, '#6a7a62', 2.6);
+        const loc = locationLine(d);
+        if (loc) label(ctx, loc, 300, 614, 8, '#7c8a74', 1.7, 400);
+
+        ctx.strokeStyle = 'rgba(60,74,58,0.7)';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.arc(300, 688, 30, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = 'rgba(186,155,94,0.9)';
+        ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.arc(300, 688, 24, 0, Math.PI * 2); ctx.stroke();
+        heart(ctx, 300, 688, 18, '#3f5141', 0.85);
+        label(ctx, 'EST.  OUR TIME', 300, 742, 7, '#7c8a74', 3, 400);
+      },
+    },
+    {
+      id: 'boho-garden',
+      name: 'Luxe Boho Garden',
+      category: 'Romantic',
+      desc: 'Terracotta arches, dried grass and a soft evening palette.',
+      designW: 620,
+      designH: 840,
+      shots: { A: 1, B: 1 },
+      customBg: false,
+      draw(ctx, d) {
+        const bg = ctx.createLinearGradient(0, 0, 0, 840);
+        bg.addColorStop(0, '#f7ece0');
+        bg.addColorStop(0.55, '#f3e2d2');
+        bg.addColorStop(1, '#e9d9c6');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, 620, 840);
+
+        label(ctx, 'SLOW EVENINGS', 310, 76, 8.5, '#a97b5c', 4.4, 500);
+        fitText(ctx, `${nm(d, 'A')} & ${nm(d, 'B')}`, 310, 124, 33, SERIF, '#5c4433', 470);
+
+        [[62, 1], [336, 0]].forEach(([x]) => {
+          ctx.save();
+          ctx.fillStyle = 'rgba(201,138,106,0.4)';
+          arch(ctx, x, 174, 222, 330, 111);
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(160,104,78,0.6)';
+          ctx.lineWidth = 3;
+          arch(ctx, x, 174, 222, 330, 111);
+          ctx.stroke();
+          ctx.restore();
+        });
+        photo(ctx, d, 'A', 0, { x: 74, y: 186, w: 198, h: 306, radius: 98, mat: 0, shadow: false, overlay: 'rgba(190,130,95,0.1)' });
+        photo(ctx, d, 'B', 0, { x: 348, y: 186, w: 198, h: 306, radius: 98, mat: 0, shadow: false, overlay: 'rgba(190,130,95,0.1)' });
+
+        label(ctx, nm(d, 'A'), 173, 540, 9.5, '#7d5a44', 3, 400);
+        label(ctx, nm(d, 'B'), 447, 540, 9.5, '#7d5a44', 3, 400);
+
+        if (captionOf(d)) fitText(ctx, captionOf(d), 310, 594, 21, SCRIPT, '#6a4b38', 470);
+        label(ctx, d.dateText, 310, 628, 9, '#a97b5c', 2.8);
+        const loc = locationLine(d);
+        if (loc) label(ctx, loc, 310, 654, 8, '#b48b6d', 1.8, 400);
+
+        // dried grass
+        ctx.save();
+        ctx.strokeStyle = '#b28a6b';
+        ctx.lineWidth = 1.2;
+        [-1, 1].forEach((side) => {
+          ctx.beginPath();
+          ctx.moveTo(310 + side * 120, 748);
+          ctx.quadraticCurveTo(310 + side * 150, 700, 310 + side * 128, 660);
+          ctx.stroke();
+          leaf(ctx, 310 + side * 146, 716, 18, side * 0.7, '#c0a184');
+          leaf(ctx, 310 + side * 132, 690, 15, side * 1.0, '#cdb094');
+        });
+        ctx.restore();
+        label(ctx, 'K · BOOTH  /  BOHO', 310, 792, 7, '#b48b6d', 2.4, 400);
+        if (d.decor) {
+          leaf(ctx, 44, 470, 34, -0.5, 'rgba(150,140,100,0.5)');
+          leaf(ctx, 46, 500, 26, -0.2, 'rgba(170,158,116,0.5)');
+          leaf(ctx, 576, 500, 34, 0.5, 'rgba(150,140,100,0.5)');
+          leaf(ctx, 574, 470, 26, 0.2, 'rgba(170,158,116,0.5)');
+        }
+      },
+    },
+    {
+      id: 'two-time-zones',
+      name: 'Two Time Zones',
+      category: 'Travel',
+      desc: 'Two clocks on the wall: your hour and my hour.',
+      designW: 620,
+      designH: 860,
+      shots: { A: 1, B: 1 },
+      customBg: true,
+      palette: ['#f7f1e6', '#fbf6ee', '#f0e9dc', '#f5efe4', '#f9f3ea'],
+      draw(ctx, d) {
+        ctx.fillStyle = d.bg || '#f7f1e6';
+        ctx.fillRect(0, 0, 620, 860);
+        label(ctx, 'TWO TIME ZONES', 310, 70, 12, '#8b7f6a', 5, 500);
+        fitText(ctx, `${nm(d, 'A')} & ${nm(d, 'B')}`, 310, 116, 33, SERIF, '#4d453a', 470);
+
+        const clock = (cx, cy, hour, minute, color) => {
+          ctx.save();
+          ctx.strokeStyle = color;
+          ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.arc(cx, cy, 54, 0, Math.PI * 2); ctx.stroke();
+          ctx.fillStyle = '#fffdf8';
+          ctx.beginPath(); ctx.arc(cx, cy, 51, 0, Math.PI * 2); ctx.fill();
+          ctx.lineWidth = 1;
+          for (let i = 0; i < 12; i += 1) {
+            const a = (i * Math.PI) / 6;
+            ctx.beginPath();
+            ctx.moveTo(cx + Math.cos(a) * 42, cy + Math.sin(a) * 42);
+            ctx.lineTo(cx + Math.cos(a) * 47, cy + Math.sin(a) * 47);
+            ctx.stroke();
+          }
+          ctx.lineWidth = 3;
+          ctx.lineCap = 'round';
+          const hA = ((hour % 12) / 12) * Math.PI * 2 - Math.PI / 2;
+          const mA = (minute / 60) * Math.PI * 2 - Math.PI / 2;
+          ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(hA) * 24, cy + Math.sin(hA) * 24); ctx.stroke();
+          ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(mA) * 36, cy + Math.sin(mA) * 36); ctx.stroke();
+          ctx.fillStyle = color;
+          ctx.beginPath(); ctx.arc(cx, cy, 3, 0, Math.PI * 2); ctx.fill();
+          ctx.restore();
+        };
+        clock(170, 218, 9, 10, '#8b7f6a');
+        clock(450, 218, 6, 10, '#8b7f6a');
+        routeLine(ctx, 230, 210, 390, 210, 'rgba(140,128,108,0.6)', { bow: 22 });
+        plane(ctx, 310, 186, 12, '#8b7f6a', 0);
+
+        const locA = (d.locations && d.locations.A) || 'HERE';
+        const locB = (d.locations && d.locations.B) || 'THERE';
+        label(ctx, locA, 170, 300, 8.5, '#7d705c', 3, 500);
+        label(ctx, locB, 450, 300, 8.5, '#7d705c', 3, 500);
+
+        photo(ctx, d, 'A', 0, { x: 60, y: 336, w: 232, h: 302, mat: 7, matColor: '#fffdf8', radius: 10, border: 'rgba(150,136,112,0.35)', rotate: -1.4 });
+        photo(ctx, d, 'B', 0, { x: 328, y: 336, w: 232, h: 302, mat: 7, matColor: '#fffdf8', radius: 10, border: 'rgba(150,136,112,0.35)', rotate: 1.4 });
+
+        label(ctx, nm(d, 'A'), 176, 684, 9.5, '#6b5f4d', 3, 500);
+        label(ctx, nm(d, 'B'), 444, 684, 9.5, '#6b5f4d', 3, 500);
+        heart(ctx, 310, 680, 10, '#c08f7a', 0.8);
+
+        if (captionOf(d)) fitText(ctx, captionOf(d), 310, 730, 20, SCRIPT, '#5e5342', 470);
+        label(ctx, d.dateText, 310, 762, 9, '#9a8d76', 2.8);
+        label(ctx, 'K · BOOTH  /  TIME ZONES', 310, 812, 7, '#a89a83', 2.4, 400);
+        if (d.decor) {
+          sparkle(ctx, 60, 160, 8, 'rgba(180,165,135,0.7)');
+          sparkle(ctx, 562, 178, 6, 'rgba(180,165,135,0.6)');
+        }
+      },
+    },
+    {
+      id: 'airmail',
+      name: 'Airmail Letter',
+      category: 'Travel',
+      desc: 'A red and blue airmail border, an envelope flap and a wax seal.',
+      designW: 620,
+      designH: 840,
+      shots: { A: 1, B: 1 },
+      customBg: false,
+      draw(ctx, d) {
+        ctx.fillStyle = '#fdfbf4';
+        ctx.fillRect(0, 0, 620, 840);
+
+        const stripe = (color, offset) => {
+          ctx.save();
+          ctx.strokeStyle = color;
+          ctx.lineWidth = 5;
+          ctx.setLineDash([14, 14]);
+          ctx.lineDashOffset = offset;
+          ctx.strokeRect(26, 26, 568, 788);
+          ctx.restore();
+        };
+        stripe('#c8452f', 0);
+        stripe('#2b4a86', 14);
+
+        ctx.strokeStyle = 'rgba(70,80,110,0.25)';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(40, 40); ctx.lineTo(310, 300); ctx.lineTo(580, 40);
+        ctx.stroke();
+
+        stampRing(ctx, 512, 132, 42, 'rgba(200,69,47,0.55)', { fill: '#ffffff' });
+        label(ctx, 'AIR', 512, 128, 9, '#c8452f', 2.4, 500);
+        label(ctx, 'MAIL', 512, 144, 9, '#2b4a86', 2.4, 500);
+
+        fitText(ctx, 'DEAR YOU', 240, 106, 34, SERIF, '#2b4a86', 300);
+        label(ctx, locationLine(d) || 'BY AIR · FIRST CLASS', 240, 140, 7.5, '#8a8f9c', 2, 400);
+
+        photo(ctx, d, 'A', 0, { x: 60, y: 176, w: 218, h: 288, mat: 6, matColor: '#ffffff', radius: 2, border: 'rgba(90,100,130,0.3)', rotate: -2.4 });
+        photo(ctx, d, 'B', 0, { x: 342, y: 184, w: 218, h: 288, mat: 6, matColor: '#ffffff', radius: 2, border: 'rgba(90,100,130,0.3)', rotate: 2.4 });
+
+        label(ctx, nm(d, 'A'), 169, 492, 9, '#5a6172', 2.8, 500);
+        label(ctx, nm(d, 'B'), 451, 500, 9, '#5a6172', 2.8, 500);
+
+        ctx.save();
+        ctx.fillStyle = '#a8323c';
+        ctx.beginPath(); ctx.arc(310, 560, 34, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,0.16)';
+        ctx.beginPath(); ctx.arc(310, 556, 26, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+        heart(ctx, 310, 560, 22, 'rgba(253,244,236,0.9)');
+
+        if (captionOf(d)) fitText(ctx, captionOf(d), 310, 632, 21, SCRIPT, '#3f4657', 470);
+        label(ctx, d.dateText, 310, 666, 9, '#8a8f9c', 2.8);
+        label(ctx, 'K · BOOTH  /  AIRMAIL', 310, 790, 7, '#9aa0ad', 2.4, 400);
+      },
+    },
+    {
+      id: 'boarding-pass',
+      name: 'Boarding Pass',
+      category: 'Travel',
+      desc: 'Two tickets to the same person, with barcodes and a tear line.',
+      designW: 880,
+      designH: 620,
+      shots: { A: 1, B: 1 },
+      customBg: false,
+      draw(ctx, d) {
+        ctx.fillStyle = '#f1f3f6';
+        ctx.fillRect(0, 0, 880, 620);
+        label(ctx, 'TWO TICKETS · ONE HEART', 440, 46, 9, '#75808f', 4, 500);
+
+        const locA = (d.locations && d.locations.A) || 'HOME';
+        const locB = (d.locations && d.locations.B) || 'AWAY';
+
+        const stub = (x, who, color, from, to, tilt) => {
+          ctx.save();
+          ctx.translate(x + 195, 330);
+          ctx.rotate((tilt * Math.PI) / 180);
+          ctx.translate(-(x + 195), -330);
+          ctx.fillStyle = '#ffffff';
+          fillRR(ctx, x, 90, 390, 470, 14, '#ffffff');
+          ctx.save();
+          rr(ctx, x, 90, 390, 470, 14);
+          ctx.clip();
+          ctx.fillStyle = color;
+          ctx.fillRect(x, 90, 390, 54);
+          ctx.restore();
+          label(ctx, 'BOARDING PASS', x + 26, 124, 8, 'rgba(255,255,255,0.92)', 2.8, 500);
+          label(ctx, 'K · BOOTH AIR', x + 358, 124, 7, 'rgba(255,255,255,0.7)', 2.4, 400);
+
+          photo(ctx, d, who, 0, { x: x + 26, y: 170, w: 140, h: 176, mat: 5, matColor: '#f7f8fa', radius: 6, shadow: false });
+          fitText(ctx, nm(d, who), x + 262, 190, 22, SANS, '#2f3947', 180);
+          label(ctx, 'PASSENGER', x + 262, 214, 7, '#8a93a1', 2.6, 500);
+          label(ctx, 'FROM', x + 200, 262, 7, '#8a93a1', 2.6, 500);
+          fitText(ctx, from, x + 200, 284, 15, SANS, '#39424f', 170);
+          label(ctx, 'TO', x + 200, 314, 7, '#8a93a1', 2.6, 500);
+          fitText(ctx, to, x + 200, 336, 15, SANS, '#39424f', 170);
+
+          dashed(ctx, x + 330, 178, x + 330, 372, 'rgba(120,132,148,0.5)', 1.4, [5, 6]);
+          label(ctx, 'SEAT', x + 60, 386, 7, '#8a93a1', 2.6, 500);
+          label(ctx, 'US · 2', x + 60, 406, 11, '#39424f', 2, 500);
+          label(ctx, 'GATE', x + 200, 386, 7, '#8a93a1', 2.6, 500);
+          label(ctx, 'LOVE', x + 200, 406, 11, '#39424f', 2, 500);
+
+          barcode(ctx, x + 30, 442, 330, 34, 'rgba(64,74,88,0.8)');
+          label(ctx, d.dateText, x + 60, 506, 8, '#8a93a1', 2.6, 400);
+          label(ctx, 'ECONOMY · HEART', x + 250, 506, 8, '#8a93a1', 2.4, 400);
+          ctx.restore();
+        };
+
+        stub(34, 'A', '#c88094', locA, locB, -1.2);
+        stub(456, 'B', '#5b7fa6', locB, locA, 1.2);
+
+        if (captionOf(d)) fitText(ctx, captionOf(d), 440, 594, 18, SCRIPT, '#5d6879', 620);
+      },
+    },
+    {
+      id: 'mix-tape',
+      name: 'Mix Tape',
+      category: 'Retro',
+      desc: 'A cassette with side A and side B, and two photos on the label.',
+      designW: 640,
+      designH: 840,
+      shots: { A: 1, B: 1 },
+      customBg: false,
+      draw(ctx, d) {
+        ctx.fillStyle = '#f1e3ca';
+        ctx.fillRect(0, 0, 640, 840);
+        label(ctx, 'PLAY IT BACK', 320, 58, 8.5, '#a3805a', 4.6, 500);
+        fitText(ctx, 'MIX TAPE', 320, 104, 44, SERIF, '#4f3a29', 460);
+
+        // cassette body
+        fillRR(ctx, 70, 148, 500, 382, 16, '#2f2a2c');
+        fillRR(ctx, 84, 162, 472, 354, 10, '#3a3437');
+        fillRR(ctx, 104, 190, 432, 196, 6, '#f4e8d1');
+
+        photo(ctx, d, 'A', 0, { x: 120, y: 204, w: 190, h: 168, mat: 4, matColor: '#fffdf6', radius: 3, shadow: false, border: 'rgba(120,95,70,0.35)', rotate: -1.6 });
+        photo(ctx, d, 'B', 0, { x: 330, y: 204, w: 190, h: 168, mat: 4, matColor: '#fffdf6', radius: 3, shadow: false, border: 'rgba(120,95,70,0.35)', rotate: 1.6 });
+
+        // reels
+        [[200, 452], [440, 452]].forEach(([cx, cy]) => {
+          ctx.save();
+          ctx.fillStyle = '#241f21';
+          ctx.beginPath(); ctx.arc(cx, cy, 46, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = '#cbbca4';
+          ctx.lineWidth = 1.4;
+          ctx.beginPath(); ctx.arc(cx, cy, 38, 0, Math.PI * 2); ctx.stroke();
+          for (let i = 0; i < 6; i += 1) {
+            const a = (i * Math.PI) / 3;
+            ctx.beginPath();
+            ctx.moveTo(cx + Math.cos(a) * 14, cy + Math.sin(a) * 14);
+            ctx.lineTo(cx + Math.cos(a) * 36, cy + Math.sin(a) * 36);
+            ctx.stroke();
+          }
+          ctx.fillStyle = '#cbbca4';
+          ctx.beginPath(); ctx.arc(cx, cy, 12, 0, Math.PI * 2); ctx.fill();
+          ctx.restore();
+        });
+        fillRR(ctx, 280, 434, 80, 36, 4, '#241f21');
+
+        label(ctx, 'SIDE A', 150, 512, 7, 'rgba(240,230,210,0.65)', 3, 500);
+        label(ctx, 'SIDE B', 490, 512, 7, 'rgba(240,230,210,0.65)', 3, 500);
+
+        label(ctx, nm(d, 'A'), 215, 566, 9.5, '#4f3a29', 3, 500);
+        label(ctx, nm(d, 'B'), 425, 566, 9.5, '#4f3a29', 3, 500);
+        heart(ctx, 320, 562, 9, '#b3785f', 0.85);
+
+        if (captionOf(d)) fitText(ctx, captionOf(d), 320, 636, 21, SCRIPT, '#58412e', 470);
+        label(ctx, d.dateText, 320, 672, 9, '#a3805a', 2.8);
+        const loc = locationLine(d);
+        if (loc) label(ctx, loc, 320, 700, 8, '#b0906b', 1.8, 400);
+        label(ctx, 'K · BOOTH  /  SIDE A + B', 320, 780, 7, '#b0906b', 2.4, 400);
+        if (d.decor) {
+          ctx.strokeStyle = 'rgba(160,120,85,0.35)';
+          ctx.lineWidth = 1.2;
+          ctx.beginPath(); ctx.moveTo(56, 300); ctx.bezierCurveTo(30, 320, 70, 340, 44, 362); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(584, 300); ctx.bezierCurveTo(610, 320, 570, 340, 596, 362); ctx.stroke();
+        }
+      },
+    },
+    {
+      id: 'map-route',
+      name: 'Map Route',
+      category: 'Travel',
+      desc: 'Two pins, a dotted flight path and the space between them.',
+      designW: 620,
+      designH: 840,
+      shots: { A: 1, B: 1 },
+      customBg: false,
+      draw(ctx, d) {
+        ctx.fillStyle = '#eef3ec';
+        ctx.fillRect(0, 0, 620, 840);
+
+        // map grid
+        ctx.strokeStyle = 'rgba(150,175,158,0.35)';
+        ctx.lineWidth = 1;
+        for (let x = 20; x < 620; x += 38) { ctx.beginPath(); ctx.moveTo(x, 96); ctx.lineTo(x, 372); ctx.stroke(); }
+        for (let y = 96; y < 372; y += 38) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(620, y); ctx.stroke(); }
+        // river
+        ctx.strokeStyle = 'rgba(140,190,210,0.55)';
+        ctx.lineWidth = 10;
+        ctx.beginPath();
+        ctx.moveTo(-10, 330);
+        ctx.bezierCurveTo(150, 300, 260, 372, 400, 300);
+        ctx.bezierCurveTo(500, 250, 560, 260, 640, 210);
+        ctx.stroke();
+
+        label(ctx, 'SOMEWHERE BETWEEN US', 310, 54, 10, '#6d8a76', 4, 500);
+        fitText(ctx, `${nm(d, 'A')} & ${nm(d, 'B')}`, 310, 96, 32, SERIF, '#3f5548', 470);
+
+        const locA = (d.locations && d.locations.A) || 'CITY A';
+        const locB = (d.locations && d.locations.B) || 'CITY B';
+        label(ctx, locA, 310, 400, 8.5, '#7b8f81', 2.6, 500);
+        label(ctx, locB, 310, 418, 8.5, '#7b8f81', 2.6, 500);
+
+        pin(ctx, 122, 220, '#c98b93', 11);
+        pin(ctx, 498, 268, '#7f9fb4', 11);
+        routeLine(ctx, 140, 232, 480, 280, 'rgba(110,135,120,0.7)', { bow: 74, width: 2, dash: [5, 7] });
+        plane(ctx, 310, 176, 13, '#6d8a76', -0.15);
+
+        photo(ctx, d, 'A', 0, { x: 58, y: 434, w: 226, h: 292, mat: 7, matColor: '#fbfdfa', radius: 10, border: 'rgba(120,150,130,0.4)', rotate: -1.8 });
+        photo(ctx, d, 'B', 0, { x: 336, y: 434, w: 226, h: 292, mat: 7, matColor: '#fbfdfa', radius: 10, border: 'rgba(120,150,130,0.4)', rotate: 1.8 });
+
+        label(ctx, nm(d, 'A'), 171, 764, 9.5, '#4c6656', 3, 500);
+        label(ctx, nm(d, 'B'), 449, 764, 9.5, '#4c6656', 3, 500);
+
+        if (captionOf(d)) fitText(ctx, captionOf(d), 310, 588, 20, SCRIPT, '#445c4d', 250);
+        label(ctx, d.dateText, 310, 806, 8.5, '#7b8f81', 2.6);
+        label(ctx, 'K · BOOTH  /  ROUTE', 310, 832, 6.5, '#8da294', 2.2, 400);
+      },
+    },
+    {
+      id: 'passport-stamps',
+      name: 'Passport Stamps',
+      category: 'Travel',
+      desc: 'Two passport pages, entry stamps and a shared visa.',
+      designW: 640,
+      designH: 860,
+      shots: { A: 1, B: 1 },
+      customBg: false,
+      draw(ctx, d) {
+        ctx.fillStyle = '#efe9da';
+        ctx.fillRect(0, 0, 640, 860);
+        grain(ctx, 640, 860, 0.05);
+        label(ctx, 'PASSPORT OF US', 320, 70, 11, '#8a7a5e', 4.6, 500);
+        fitText(ctx, `${nm(d, 'A')} & ${nm(d, 'B')}`, 320, 116, 31, SERIF, '#4a4030', 470);
+
+        const page = (x, who, tilt, color) => {
+          ctx.save();
+          ctx.translate(x + 130, 200 + 190);
+          ctx.rotate((tilt * Math.PI) / 180);
+          ctx.translate(-(x + 130), -(200 + 190));
+          ctx.fillStyle = '#fbf7ec';
+          fillRR(ctx, x, 200, 260, 380, 6, '#fbf7ec');
+          ctx.strokeStyle = 'rgba(120,105,80,0.35)';
+          ctx.lineWidth = 1;
+          ctx.strokeRect(x + 10, 210, 240, 360);
+          photo(ctx, d, who, 0, { x: x + 20, y: 226, w: 220, h: 250, radius: 2, shadow: false, overlay: 'rgba(210,190,150,0.08)' });
+          label(ctx, nm(d, who), x + 130, 502, 9, '#5b4f3b', 3, 500);
+          label(ctx, who === 'A' ? 'ARRIVED' : 'DEPARTED', x + 130, 522, 7, '#8e7f64', 2.4, 400);
+          stampRing(ctx, x + 40, 470, 46, color, { fill: 'rgba(255,255,255,0.08)', teeth: 24 });
+          label(ctx, d.dateText, x + 40, 468, 11, color, 1.6, 500);
+          label(ctx, who === 'A' ? 'IN' : 'OUT', x + 40, 486, 7, color, 2.2, 500);
+          ctx.restore();
+        };
+        page(40, 'A', -2.2, 'rgba(150,70,70,0.8)');
+        page(340, 'B', 2.2, 'rgba(55,85,130,0.8)');
+
+        const locA = (d.locations && d.locations.A) || 'HERE';
+        const locB = (d.locations && d.locations.B) || 'THERE';
+        label(ctx, `${locA} → ${locB}`, 320, 664, 8, '#8a7a5e', 2, 400);
+
+        if (captionOf(d)) fitText(ctx, captionOf(d), 320, 710, 20, SCRIPT, '#4a4030', 470);
+        label(ctx, d.dateText, 320, 742, 8.5, '#8a7a5e', 2.6);
+        label(ctx, 'K · BOOTH  /  PASSPORT', 320, 812, 7, '#9e8f74', 2.4, 400);
+      },
+    },
+    {
+      id: 'movie-poster',
+      name: 'Movie Poster',
+      category: 'Special',
+      desc: 'A one-sheet poster for a film about two people in one frame.',
+      designW: 620,
+      designH: 920,
+      shots: { A: 1, B: 1 },
+      customBg: false,
+      draw(ctx, d) {
+        const bg = ctx.createLinearGradient(0, 0, 0, 920);
+        bg.addColorStop(0, '#191720');
+        bg.addColorStop(0.55, '#241d29');
+        bg.addColorStop(1, '#12111a');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, 620, 920);
+
+        label(ctx, 'K · BOOTH PICTURES PRESENTS', 310, 48, 7, '#8d81a0', 3.2, 500);
+        fitText(ctx, 'TWO OF US', 310, 108, 52, SERIF, '#f2e9dc', 540);
+        fitText(ctx, 'a film about two people and one frame', 310, 146, 14, SCRIPT, '#b3a6bd', 470);
+
+        photo(ctx, d, 'A', 0, { x: 62, y: 186, w: 232, h: 320, mat: 0, radius: 2, shadow: false, overlay: 'rgba(30,25,40,0.18)', border: 'rgba(200,185,215,0.25)' });
+        photo(ctx, d, 'B', 0, { x: 326, y: 186, w: 232, h: 320, mat: 0, radius: 2, shadow: false, overlay: 'rgba(30,25,40,0.18)', border: 'rgba(200,185,215,0.25)' });
+
+        label(ctx, `${nm(d, 'A')}  ·  ${nm(d, 'B')}`, 310, 540, 11, '#eadfcd', 3.4, 400);
+
+        ctx.strokeStyle = 'rgba(200,185,215,0.18)';
+        ctx.lineWidth = 0.8;
+        ctx.beginPath(); ctx.moveTo(70, 574); ctx.lineTo(550, 574); ctx.stroke();
+
+        label(ctx, 'DIRECTED BY DISTANCE', 310, 604, 7, '#8d81a0', 2.8, 500);
+        label(ctx, 'MUSIC BY LATE NIGHT CALLS', 310, 626, 7, '#8d81a0', 2.8, 500);
+        label(ctx, `STARRING ${nm(d, 'A').toUpperCase()} AND ${nm(d, 'B').toUpperCase()}`, 310, 648, 7, '#8d81a0', 2.2, 500);
+
+        if (captionOf(d)) fitText(ctx, captionOf(d), 310, 700, 19, SCRIPT, '#c9bcd3', 470);
+
+        label(ctx, 'NOW SHOWING', 310, 758, 8.5, '#d9cfc2', 4, 500);
+        label(ctx, locationLine(d) || 'ONLINE · ALWAYS', 310, 784, 8, '#8d81a0', 2.2, 400);
+        label(ctx, d.dateText, 310, 810, 8, '#7c718f', 2.6, 400);
+        label(ctx, 'K · BOOTH  /  PICTURES', 310, 880, 6.5, '#6c6280', 2.6, 400);
+      },
+    },
+    {
+      id: 'yearbook',
+      name: 'Yearbook',
+      category: 'Retro',
+      desc: 'Senior portraits, a class banner and one silly superlative each.',
+      designW: 640,
+      designH: 860,
+      shots: { A: 1, B: 1 },
+      customBg: false,
+      draw(ctx, d) {
+        ctx.fillStyle = '#eef0e8';
+        ctx.fillRect(0, 0, 640, 860);
+        ctx.fillStyle = '#24463f';
+        ctx.fillRect(0, 0, 640, 104);
+        label(ctx, 'K · BOOTH HIGH', 320, 44, 8, 'rgba(240,246,240,0.7)', 4, 500);
+        fitText(ctx, 'CLASS OF 2026', 320, 78, 30, SERIF, '#f4f7f0', 500);
+
+        fitText(ctx, `${nm(d, 'A')} & ${nm(d, 'B')}`, 320, 150, 30, SERIF, '#2c3f38', 470);
+
+        photo(ctx, d, 'A', 0, { x: 66, y: 186, w: 216, h: 270, mat: 6, matColor: '#fbfcf8', radius: 2, border: 'rgba(70,95,85,0.4)' });
+        photo(ctx, d, 'B', 0, { x: 358, y: 186, w: 216, h: 270, mat: 6, matColor: '#fbfcf8', radius: 2, border: 'rgba(70,95,85,0.4)' });
+
+        label(ctx, nm(d, 'A'), 174, 486, 9.5, '#2c3f38', 3, 500);
+        label(ctx, nm(d, 'B'), 466, 486, 9.5, '#2c3f38', 3, 500);
+        label(ctx, 'MOST LIKELY TO CALL FIRST', 174, 508, 6.8, '#6f857c', 1.8, 400);
+        label(ctx, 'MOST LIKELY TO FALL ASLEEP', 466, 508, 6.8, '#6f857c', 1.8, 400);
+
+        ctx.strokeStyle = 'rgba(70,95,85,0.35)';
+        ctx.lineWidth = 0.8;
+        ctx.beginPath(); ctx.moveTo(50, 542); ctx.lineTo(590, 542); ctx.stroke();
+
+        if (captionOf(d)) fitText(ctx, captionOf(d), 320, 586, 20, SCRIPT, '#31453d', 480);
+        label(ctx, d.dateText, 320, 622, 8.5, '#6f857c', 2.6);
+        const loc = locationLine(d);
+        if (loc) label(ctx, loc, 320, 648, 8, '#7d9289', 1.8, 400);
+
+        // signature notes
+        ctx.strokeStyle = 'rgba(70,95,85,0.3)';
+        ctx.lineWidth = 0.8;
+        [88, 240].forEach((x) => {
+          ctx.beginPath(); ctx.moveTo(x, 762); ctx.lineTo(x + 200, 762); ctx.stroke();
+          label(ctx, 'SIGNED', x + 100, 752, 6.5, '#82968d', 2.2, 400);
+        });
+        label(ctx, 'K · BOOTH  /  YEARBOOK', 320, 820, 7, '#82968d', 2.4, 400);
+      },
+    },
+    {
+      id: 'care-package',
+      name: 'Care Package',
+      category: 'Special',
+      desc: 'A cardboard box packed with two photos and packing tape.',
+      designW: 620,
+      designH: 800,
+      shots: { A: 1, B: 1 },
+      customBg: false,
+      draw(ctx, d) {
+        ctx.fillStyle = '#c9a77d';
+        ctx.fillRect(0, 0, 620, 800);
+        // cardboard fibres
+        ctx.strokeStyle = 'rgba(160,125,85,0.28)';
+        ctx.lineWidth = 1;
+        for (let y = 20; y < 800; y += 26) {
+          ctx.beginPath();
+          ctx.moveTo(0, y);
+          ctx.bezierCurveTo(160, y - 6, 420, y + 7, 620, y - 2);
+          ctx.stroke();
+        }
+        ctx.fillStyle = 'rgba(245,236,220,0.55)';
+        ctx.fillRect(38, 128, 544, 592);
+        ctx.strokeStyle = 'rgba(120,90,60,0.45)';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(38, 128, 544, 592);
+        tape(ctx, 310, 128, 220, 42, 0, 'rgba(240,232,214,0.9)');
+        tape(ctx, 310, 720, 220, 42, 0, 'rgba(240,232,214,0.9)');
+
+        label(ctx, 'FRAGILE  ·  HANDLE WITH LOVE', 310, 84, 9, 'rgba(90,64,42,0.8)', 3.6, 600);
+        fitText(ctx, 'CARE PACKAGE', 310, 172, 30, SERIF, '#5c3f28', 460);
+        label(ctx, `TO: ${nm(d, 'A')}  /  FROM: ${nm(d, 'B')}`, 310, 200, 7.5, '#8a6544', 2.2, 400);
+
+        photo(ctx, d, 'A', 0, { x: 76, y: 226, w: 208, h: 262, mat: 6, matColor: '#fdf8ee', radius: 3, border: 'rgba(120,90,60,0.4)', rotate: -2.6 });
+        photo(ctx, d, 'B', 0, { x: 336, y: 226, w: 208, h: 262, mat: 6, matColor: '#fdf8ee', radius: 3, border: 'rgba(120,90,60,0.4)', rotate: 2.6 });
+
+        label(ctx, nm(d, 'A'), 180, 530, 9, '#5c3f28', 2.8, 500);
+        label(ctx, nm(d, 'B'), 440, 530, 9, '#5c3f28', 2.8, 500);
+
+        label(ctx, 'CONTENTS:', 310, 574, 7.5, '#8a6544', 2.8, 500);
+        label(ctx, '1 × YOU  ·  1 × ME  ·  0 × DISTANCE', 310, 596, 7.5, '#5c3f28', 2, 400);
+
+        if (captionOf(d)) fitText(ctx, captionOf(d), 310, 640, 20, SCRIPT, '#4f3622', 470);
+        label(ctx, d.dateText, 310, 676, 8.5, '#8a6544', 2.6);
+        const loc = locationLine(d);
+        if (loc) label(ctx, loc, 310, 700, 7.5, '#9a7551', 1.8, 400);
+        label(ctx, 'K · BOOTH  /  POSTED', 310, 764, 7, 'rgba(90,64,42,0.65)', 2.4, 400);
+      },
+    },
+    {
+      id: 'weather-report',
+      name: 'Weather Report',
+      category: 'Special',
+      desc: 'Cloudy here, sunny there, and a forecast for the next call.',
+      designW: 640,
+      designH: 820,
+      shots: { A: 1, B: 1 },
+      customBg: false,
+      draw(ctx, d) {
+        const left = ctx.createLinearGradient(0, 0, 0, 820);
+        left.addColorStop(0, '#cfe7f5');
+        left.addColorStop(1, '#b6d8ec');
+        ctx.fillStyle = left;
+        ctx.fillRect(0, 0, 320, 820);
+        const right = ctx.createLinearGradient(0, 0, 0, 820);
+        right.addColorStop(0, '#f7e3c6');
+        right.addColorStop(1, '#f0d3ae');
+        ctx.fillStyle = right;
+        ctx.fillRect(320, 0, 320, 820);
+        ctx.strokeStyle = 'rgba(255,255,255,0.7)';
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(320, 0); ctx.lineTo(320, 820); ctx.stroke();
+
+        label(ctx, 'WEATHER REPORT', 320, 60, 10, '#5f7183', 4.4, 500);
+        fitText(ctx, `${nm(d, 'A')} & ${nm(d, 'B')}`, 320, 104, 30, SERIF, '#3d4d5c', 500);
+
+        // sun
+        ctx.save();
+        ctx.strokeStyle = 'rgba(214,150,70,0.8)';
+        ctx.lineWidth = 2;
+        for (let i = 0; i < 8; i += 1) {
+          const a = (i * Math.PI) / 4;
+          ctx.beginPath();
+          ctx.moveTo(112 + Math.cos(a) * 34, 168 + Math.sin(a) * 34);
+          ctx.lineTo(112 + Math.cos(a) * 46, 168 + Math.sin(a) * 46);
+          ctx.stroke();
+        }
+        ctx.fillStyle = 'rgba(245,196,110,0.95)';
+        ctx.beginPath(); ctx.arc(112, 168, 27, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+        cloud(ctx, 508, 168, 130, 'rgba(255,255,255,0.85)');
+        ctx.strokeStyle = 'rgba(110,140,165,0.7)';
+        ctx.lineWidth = 1.6;
+        [-16, 0, 16].forEach((dx) => {
+          ctx.beginPath();
+          ctx.moveTo(508 + dx, 190);
+          ctx.lineTo(504 + dx, 204);
+          ctx.stroke();
+        });
+
+        const locA = (d.locations && d.locations.A) || 'HERE';
+        const locB = (d.locations && d.locations.B) || 'THERE';
+        label(ctx, locA, 160, 238, 8.5, '#4f6474', 2.6, 500);
+        label(ctx, locB, 480, 238, 8.5, '#7a5c3c', 2.6, 500);
+
+        photo(ctx, d, 'A', 0, { x: 52, y: 272, w: 232, h: 300, mat: 7, matColor: '#fdfcf8', radius: 12, border: 'rgba(120,155,180,0.45)', rotate: -1.4 });
+        photo(ctx, d, 'B', 0, { x: 356, y: 272, w: 232, h: 300, mat: 7, matColor: '#fdfcf8', radius: 12, border: 'rgba(180,150,110,0.45)', rotate: 1.4 });
+
+        label(ctx, nm(d, 'A'), 168, 616, 9, '#41586a', 2.8, 500);
+        label(ctx, nm(d, 'B'), 472, 616, 9, '#6b4f33', 2.8, 500);
+        fillRR(ctx, 108, 630, 120, 26, 13, 'rgba(255,255,255,0.65)');
+        fillRR(ctx, 412, 630, 120, 26, 13, 'rgba(255,255,255,0.65)');
+        label(ctx, '18° · CLOUDY', 168, 647, 7, '#41586a', 1.8, 500);
+        label(ctx, '27° · SUNNY', 472, 647, 7, '#6b4f33', 1.8, 500);
+
+        if (captionOf(d)) fitText(ctx, captionOf(d), 320, 700, 20, SCRIPT, '#3f4f5d', 520);
+        label(ctx, 'FORECAST: OUR NEXT CALL', 320, 730, 7.5, '#5f7183', 4, 500);
+        label(ctx, d.dateText, 320, 758, 8, '#6f8090', 2.6);
+        label(ctx, 'K · BOOTH  /  WEATHER', 320, 796, 7, '#7a8b9a', 2.6, 400);
       },
     },
   ];

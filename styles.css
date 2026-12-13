@@ -819,6 +819,34 @@ canvas { display: block; }
 .photo-card .retake:hover { background: #f9e6e9; }
 
 /* ---------- decorate ---------- */
+.solo-styles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.solo-style {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 4px 6px;
+  border-radius: 12px;
+  border: 1px solid #f0e2e5;
+  background: #fff;
+  transition: transform 0.18s, box-shadow 0.18s, border-color 0.18s;
+}
+.solo-style:hover { transform: translateY(-2px); box-shadow: 0 6px 16px -10px rgba(88, 58, 70, 0.55); }
+.solo-style canvas {
+  width: auto;
+  max-width: 100%;
+  height: 92px;
+  border-radius: 5px;
+  box-shadow: 0 3px 10px -6px rgba(88, 58, 70, 0.6);
+}
+.solo-style span { font-size: 0.62rem; color: var(--muted); text-align: center; line-height: 1.2; }
+.solo-style[aria-pressed="true"] { border-color: var(--rose); box-shadow: 0 0 0 3px rgba(201, 119, 140, 0.16); }
+.solo-style[aria-pressed="true"] span { color: var(--ink); }
+
 .decorate-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(320px, 380px);

@@ -45,6 +45,412 @@
   ];
   const STICKERS = ['💗', '✨', '🌸', '🎀', '⭐', '🌷', '🍒', '🐰', '🧸', '🍓', '🦋', '🌼', '♡', '🫧', '💫', '🐥'];
 
+  /* ---------------- solo strip styles ----------------
+     Every style is drawn in code, so the booth needs no image files and no
+     outside licence. Pattern runs under the text; ornament runs on top. */
+  const EMOJI_FONT = '"Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif';
+
+  function drawEmoji(ctx, char, x, y, size, rotation = 0, alpha = 1) {
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.translate(x, y);
+    ctx.rotate((rotation * Math.PI) / 180);
+    ctx.font = `${size}px ${EMOJI_FONT}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(char, 0, 0);
+    ctx.restore();
+  }
+
+  function heartPath(ctx, cx, cy, size) {
+    const s = size / 2;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy + s * 0.78);
+    ctx.bezierCurveTo(cx - s * 1.45, cy - s * 0.2, cx - s * 0.78, cy - s * 1.15, cx, cy - s * 0.42);
+    ctx.bezierCurveTo(cx + s * 0.78, cy - s * 1.15, cx + s * 1.45, cy - s * 0.2, cx, cy + s * 0.78);
+    ctx.closePath();
+  }
+
+  function drawAirmailBand(ctx, x, y, w, h, s) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x, y, w, h);
+    ctx.clip();
+    ctx.fillStyle = '#fdf7f0';
+    ctx.fillRect(x, y, w, h);
+    const stripe = 7 * s;
+    for (let i = -h; i < w + h; i += stripe * 2) {
+      ctx.fillStyle = i % (stripe * 4) === 0 ? '#d4526b' : '#5a7fb5';
+      ctx.beginPath();
+      ctx.moveTo(x + i, y + h);
+      ctx.lineTo(x + i + stripe, y + h);
+      ctx.lineTo(x + i + stripe + h, y);
+      ctx.lineTo(x + i + h, y);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  const SOLO_TEMPLATES = [
+    {
+      id: 'studio',
+      name: 'Clean studio',
+      bg: '#fffaf6', border: '#e3a3b0', borderWidth: 8,
+      caption: 'our little moment',
+    },
+    {
+      id: 'film-roll',
+      name: 'Film roll',
+      bg: '#f4ead8', border: '#312a22', borderWidth: 12,
+      ink: '#3a3126', muted: '#87765d',
+      caption: '35 mm, keep forever',
+      pattern(ctx, m, W) {
+        const s = m.s;
+        // Rebate bands sit above the header text and below the date stamp, so
+        // the border never hides the sprocket holes.
+        const topH = m.header * 0.3;
+        const botH = m.footer * 0.16;
+        ctx.fillStyle = '#312a22';
+        ctx.fillRect(0, 0, W, topH);
+        ctx.fillRect(0, m.H - botH, W, botH);
+        ctx.fillStyle = '#f7f0e2';
+        for (let x = 8 * s; x < W - 10 * s; x += 15 * s) {
+          roundRectPath(ctx, x, topH * 0.3, 8 * s, topH * 0.4, 1.6 * s);
+          ctx.fill();
+          roundRectPath(ctx, x, m.H - botH * 0.7, 8 * s, botH * 0.4, 1.6 * s);
+          ctx.fill();
+        }
+      },
+      ornament(ctx, m) {
+        const s = m.s;
+        ctx.fillStyle = '#e8c79a';
+        ctx.font = `500 ${6.5 * s}px "Jost", "Segoe UI", sans-serif`;
+        ctx.textAlign = 'left';
+        ctx.fillText('ISO 400 · 24 EXP', m.pad, m.H - 9 * s);
+      },
+    },
+    {
+      id: 'y2k',
+      name: 'Y2K chrome',
+      bg: '#eef1fb', border: '#aeb9d8', borderWidth: 12,
+      ink: '#3d3f70', muted: '#8b8fb5',
+      caption: 'so 2000',
+      pattern(ctx, m, W) {
+        const g = ctx.createLinearGradient(0, 0, W, m.H);
+        g.addColorStop(0, '#e9edfb');
+        g.addColorStop(0.35, '#f7f0fb');
+        g.addColorStop(0.65, '#e6f6fb');
+        g.addColorStop(1, '#fdeef8');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, W, m.H);
+        for (let i = 0; i < 26; i += 1) {
+          const x = (((i * 97) % 100) / 100) * W;
+          const y = (((i * 53) % 100) / 100) * m.H;
+          drawEmoji(ctx, '✦', x, y, (4 + (i % 3) * 2) * m.s, 0, 0.55);
+        }
+      },
+    },
+    {
+      id: 'love-letter',
+      name: 'Love letter',
+      bg: '#fdeef1', border: '#d98ea0', borderWidth: 6,
+      ink: '#7b3b4b', muted: '#b7798a',
+      caption: 'with love',
+      pattern(ctx, m, W) {
+        const s = m.s;
+        const band = Math.min(13 * s, m.header * 0.4);
+        drawAirmailBand(ctx, 0, 0, W, band, s);
+        drawAirmailBand(ctx, 0, m.H - band, W, band, s);
+      },
+      ornament(ctx, m, W) {
+        const s = m.s;
+        const cx = W - m.pad * 0.7;
+        const cy = m.H - 16 * s;
+        ctx.save();
+        ctx.fillStyle = '#d4526b';
+        ctx.beginPath();
+        ctx.arc(cx, cy, 10 * s, 0, Math.PI * 2);
+        ctx.fill();
+        heartPath(ctx, cx, cy, 9 * s);
+        ctx.fillStyle = '#fff0f4';
+        ctx.fill();
+        ctx.restore();
+      },
+    },
+    {
+      id: 'neon-night',
+      name: 'Neon night',
+      bg: '#221c33', border: '#6f5bd6', borderWidth: 10,
+      ink: '#f4ecff', muted: '#b9aee0',
+      caption: 'after midnight',
+      pattern(ctx, m, W) {
+        ctx.fillStyle = '#221c33';
+        ctx.fillRect(0, 0, W, m.H);
+        for (let i = 0; i < 40; i += 1) {
+          const x = (((i * 61) % 100) / 100) * W;
+          const y = (((i * 37) % 100) / 100) * m.H;
+          ctx.fillStyle = `rgba(180,160,255,${0.08 + (i % 4) * 0.04})`;
+          ctx.beginPath();
+          ctx.arc(x, y, (1 + (i % 3)) * m.s, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      },
+      ornament(ctx, m) {
+        const s = m.s;
+        ctx.save();
+        ctx.strokeStyle = '#ff7ec7';
+        ctx.lineWidth = 2.2 * s;
+        ctx.shadowColor = '#ff7ec7';
+        ctx.shadowBlur = 13 * s;
+        heartPath(ctx, m.pad * 0.9, m.header * 0.5, 15 * s);
+        ctx.stroke();
+        ctx.restore();
+      },
+    },
+    {
+      id: 'gingham',
+      name: 'Gingham picnic',
+      bg: '#eef6f0', border: '#b7d6bd', borderWidth: 10,
+      ink: '#3f5747', muted: '#7f9a88',
+      caption: 'a small picnic',
+      pattern(ctx, m, W) {
+        const step = 18 * m.s;
+        ctx.fillStyle = '#eef6f0';
+        ctx.fillRect(0, 0, W, m.H);
+        ctx.fillStyle = 'rgba(150,196,164,0.3)';
+        for (let x = 0; x < W; x += step) ctx.fillRect(x, 0, step / 2, m.H);
+        for (let y = 0; y < m.H; y += step) ctx.fillRect(0, y, W, step / 2);
+      },
+      ornament(ctx, m, W) {
+        const s = m.s;
+        drawEmoji(ctx, '🍓', m.pad * 0.55, m.H - 14 * s, 18 * s, -8, 0.95);
+        drawEmoji(ctx, '🍓', W - m.pad * 0.55, m.H - 14 * s, 18 * s, 8, 0.95);
+      },
+    },
+    {
+      id: 'disco',
+      name: 'Disco glow',
+      bg: '#f3edfa', border: '#c9b6dd', borderWidth: 10,
+      ink: '#59435f', muted: '#9d8aa8',
+      caption: 'disco darling',
+      pattern(ctx, m, W) {
+        const g = ctx.createLinearGradient(0, 0, W, m.H);
+        g.addColorStop(0, '#f3edfa');
+        g.addColorStop(0.6, '#efe6fb');
+        g.addColorStop(1, '#e7f0fb');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, W, m.H);
+        for (let i = 0; i < 34; i += 1) {
+          const x = (((i * 71) % 100) / 100) * W;
+          const y = (((i * 43) % 100) / 100) * m.H;
+          ctx.fillStyle = `rgba(255,255,255,${0.35 + (i % 3) * 0.15})`;
+          ctx.beginPath();
+          ctx.arc(x, y, (1.6 + (i % 3)) * m.s, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      },
+      ornament(ctx, m, W) {
+        const s = m.s;
+        drawEmoji(ctx, '✨', m.pad * 0.55, m.H - 14 * s, 19 * s, -8, 0.95);
+        drawEmoji(ctx, '💫', W - m.pad * 0.55, m.H - 14 * s, 19 * s, 8, 0.95);
+      },
+    },
+    {
+      id: 'matcha',
+      name: 'Matcha diary',
+      bg: '#f4f6ea', border: '#a8b98a', borderWidth: 8,
+      ink: '#4e5a3c', muted: '#8a9873',
+      caption: 'a quiet day',
+      pattern(ctx, m, W) {
+        ctx.fillStyle = '#f4f6ea';
+        ctx.fillRect(0, 0, W, m.H);
+        ctx.fillStyle = 'rgba(150,172,126,0.4)';
+        const step = 14 * m.s;
+        for (let x = step; x < W; x += step) {
+          for (let y = step; y < m.H; y += step) {
+            ctx.beginPath();
+            ctx.arc(x, y, 0.9 * m.s, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+      },
+      ornament(ctx, m, W) {
+        drawEmoji(ctx, '🌿', W - m.pad * 0.6, m.H - 14 * m.s, 18 * m.s, 12, 0.9);
+      },
+    },
+    {
+      id: 'sky-postcard',
+      name: 'Sky postcard',
+      bg: '#e9f3fb', border: '#a9cbe6', borderWidth: 6,
+      ink: '#3a556b', muted: '#7a97ad',
+      caption: 'wish you were here',
+      pattern(ctx, m, W) {
+        const g = ctx.createLinearGradient(0, 0, 0, m.H);
+        g.addColorStop(0, '#e6f2fc');
+        g.addColorStop(1, '#f7fbff');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, W, m.H);
+        [[0.16, 0.16, 22], [0.82, 0.4, 18], [0.3, 0.82, 16], [0.7, 0.94, 20]].forEach(([rx, ry, r]) => {
+          const x = rx * W;
+          const y = ry * m.H;
+          const sz = r * m.s;
+          ctx.fillStyle = 'rgba(255,255,255,0.85)';
+          ctx.beginPath();
+          ctx.arc(x, y, sz * 0.6, 0, Math.PI * 2);
+          ctx.arc(x + sz * 0.55, y + sz * 0.1, sz * 0.45, 0, Math.PI * 2);
+          ctx.arc(x - sz * 0.5, y + sz * 0.12, sz * 0.4, 0, Math.PI * 2);
+          ctx.fill();
+        });
+      },
+      ornament(ctx, m, W) {
+        const s = m.s;
+        const w = 42 * s;
+        const h = 36 * s;
+        const x = W - m.pad - w;
+        const y = m.H - 16 * s - h;
+        ctx.save();
+        ctx.setLineDash([5 * s, 4 * s]);
+        ctx.strokeStyle = '#7ba7c9';
+        ctx.lineWidth = 1.4 * s;
+        roundRectPath(ctx, x, y, w, h, 3 * s);
+        ctx.stroke();
+        ctx.restore();
+        drawEmoji(ctx, '☁', x + w / 2, y + h / 2, 15 * s);
+      },
+    },
+    {
+      id: 'kawaii-bear',
+      name: 'Kawaii bear',
+      bg: '#fff8f0', border: '#e7c3a8', borderWidth: 10,
+      ink: '#6a4b3a', muted: '#a98a75',
+      caption: 'beary cute',
+      ornament(ctx, m, W) {
+        const s = m.s;
+        const r = 13 * s;
+        [[m.pad * 0.7, m.header * 0.55], [W - m.pad * 0.7, m.header * 0.55]].forEach(([x, y]) => {
+          ctx.fillStyle = '#e7c3a8';
+          ctx.beginPath();
+          ctx.arc(x, y, r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#f7ded0';
+          ctx.beginPath();
+          ctx.arc(x, y, r * 0.55, 0, Math.PI * 2);
+          ctx.fill();
+        });
+        drawEmoji(ctx, '🐾', m.pad * 0.55, m.H - 14 * s, 15 * s, -12, 0.85);
+        drawEmoji(ctx, '🐾', W - m.pad * 0.55, m.H - 14 * s, 15 * s, 12, 0.85);
+      },
+    },
+    {
+      id: 'editorial',
+      name: 'Editorial',
+      bg: '#ffffff', border: '#262424', borderWidth: 2,
+      ink: '#1d1d1b', muted: '#7a7671',
+      caption: 'the quiet issue',
+      pattern(ctx, m, W) {
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, W, m.H);
+        ctx.strokeStyle = 'rgba(30,28,26,0.2)';
+        ctx.lineWidth = 0.8 * m.s;
+        ctx.beginPath();
+        ctx.moveTo(m.pad, m.header * 0.9);
+        ctx.lineTo(W - m.pad, m.header * 0.9);
+        ctx.stroke();
+      },
+      ornament(ctx, m, W) {
+        const s = m.s;
+        ctx.fillStyle = '#1d1d1b';
+        ctx.font = `500 ${6.4 * s}px "Jost", "Segoe UI", sans-serif`;
+        ctx.textAlign = 'left';
+        ctx.fillText('ISSUE 01', m.pad, m.header * 0.62);
+        ctx.textAlign = 'right';
+        ctx.fillText('SEOUL', W - m.pad, m.header * 0.62);
+      },
+    },
+    {
+      id: 'diner',
+      name: 'Retro diner',
+      bg: '#fff4e3', border: '#d8483f', borderWidth: 12,
+      ink: '#5d2c25', muted: '#a86a5c',
+      caption: 'good times',
+      pattern(ctx, m, W) {
+        const s = m.s;
+        ctx.fillStyle = '#fff4e3';
+        ctx.fillRect(0, 0, W, m.H);
+        const sq = 11 * s;
+        const bandH = 13 * s;
+        [0, m.H - bandH].forEach((y0) => {
+          for (let x = 0; x < W; x += sq) {
+            for (let row = 0; row < 2; row += 1) {
+              const on = ((Math.round(x / sq) + row) % 2) === 0;
+              ctx.fillStyle = on ? '#d8483f' : '#fff8ec';
+              ctx.fillRect(x, y0 + row * (bandH / 2), sq + 0.5, bandH / 2 + 0.5);
+            }
+          }
+        });
+      },
+      ornament(ctx, m, W) {
+        drawEmoji(ctx, '✷', m.pad * 0.55, m.H - 20 * m.s, 16 * m.s, 0, 0.9);
+        drawEmoji(ctx, '✷', W - m.pad * 0.55, m.H - 20 * m.s, 16 * m.s, 0, 0.9);
+      },
+    },
+    {
+      id: 'cherry',
+      name: 'Cherry pop',
+      bg: '#fff0f3', border: '#ef9db1', borderWidth: 10,
+      ink: '#7a2f42', muted: '#b7798a',
+      caption: 'cherry on top',
+      pattern(ctx, m, W) {
+        ctx.fillStyle = '#fff0f3';
+        ctx.fillRect(0, 0, W, m.H);
+        ctx.fillStyle = 'rgba(255,255,255,0.6)';
+        const step = 22 * m.s;
+        for (let y = step / 2; y < m.H; y += step) {
+          for (let x = step / 2; x < W; x += step) {
+            ctx.beginPath();
+            ctx.arc(x, y, 2.4 * m.s, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+      },
+      ornament(ctx, m, W) {
+        drawEmoji(ctx, '🍒', m.pad * 0.55, m.header * 0.4, 17 * m.s, -10, 0.95);
+        drawEmoji(ctx, '🍒', W - m.pad * 0.55, m.H - 14 * m.s, 17 * m.s, 10, 0.95);
+      },
+    },
+    {
+      id: 'linen',
+      name: 'Linen press',
+      bg: '#f6f1e9', border: '#cbbda8', borderWidth: 6,
+      ink: '#524a3f', muted: '#968a79',
+      caption: 'slow sunday',
+      pattern(ctx, m, W) {
+        const s = m.s;
+        ctx.fillStyle = '#f6f1e9';
+        ctx.fillRect(0, 0, W, m.H);
+        ctx.strokeStyle = 'rgba(180,164,140,0.18)';
+        ctx.lineWidth = 0.7 * s;
+        for (let y = 0; y < m.H; y += 5 * s) {
+          ctx.beginPath();
+          ctx.moveTo(0, y);
+          ctx.lineTo(W, y);
+          ctx.stroke();
+        }
+        for (let x = 0; x < W; x += 5 * s) {
+          ctx.beginPath();
+          ctx.moveTo(x, 0);
+          ctx.lineTo(x, m.H);
+          ctx.stroke();
+        }
+      },
+    },
+  ];
+
+  function activeSoloTemplate() {
+    return SOLO_TEMPLATES.find((t) => t.id === state.template) || SOLO_TEMPLATES[0];
+  }
+
   /* ---------------- state ---------------- */
   const defaults = {
     layout: 'classic',
@@ -52,6 +458,7 @@
     filter: 'original',
     bg: '#fffaf6',
     border: '#e3a3b0',
+    template: 'studio',
     borderWidth: 8,
     caption: 'our little moment',
     brand: 'K-BOOTH',
@@ -69,6 +476,7 @@
       });
       if (!LAYOUTS[merged.layout]) merged.layout = defaults.layout;
       if (!FILTERS[merged.filter]) merged.filter = defaults.filter;
+      if (!SOLO_TEMPLATES.some((t) => t.id === merged.template)) merged.template = defaults.template;
       if (![2, 3, 4].includes(Number(merged.shots))) merged.shots = LAYOUTS[merged.layout].shots;
       return merged;
     } catch {
@@ -81,6 +489,7 @@
       localStorage.setItem(STORAGE_KEY, JSON.stringify({
         layout: state.layout, countdown: state.countdown, filter: state.filter,
         bg: state.bg, border: state.border, borderWidth: state.borderWidth,
+        template: state.template,
         caption: state.caption, brand: state.brand, showDate: state.showDate,
       }));
     } catch { /* storage can be full or blocked; the booth still works */ }
@@ -134,7 +543,7 @@
       'testPickerWrap', 'testCameraSelect', 'testDeviceList', 'testStatusList', 'testContinue', 'testLeave',
       'partnerDeviceA', 'partnerDeviceB',
       'photoGrid', 'filterRow', 'retakeAll', 'backToSetup', 'toDecorate',
-      'stripStage', 'stripCanvas', 'stickerLayer', 'bgSwatches', 'borderSwatches', 'borderWidth',
+      'stripStage', 'stripCanvas', 'stickerLayer', 'soloStyleGrid', 'bgSwatches', 'borderSwatches', 'borderWidth',
       'borderWidthOut', 'captionInput', 'brandInput', 'dateToggle', 'stickerPalette',
       'textStickerInput', 'addTextSticker', 'stickerTools', 'sizeDown', 'sizeUp', 'rotateSticker',
       'deleteSticker', 'deselectSticker', 'backToPhotos', 'toSave',
@@ -1266,8 +1675,9 @@
   function drawStrip(ctx, W, withDecorations) {
     const m = layoutMetrics(W);
     const { cfg, s, pad, gap, header, footer, photoW, photoH, H } = m;
-    const ink = '#4a3a41';
-    const muted = '#9b8a90';
+    const tpl = activeSoloTemplate();
+    const ink = tpl.ink || '#4a3a41';
+    const muted = tpl.muted || '#9b8a90';
 
     ctx.clearRect(0, 0, W, H);
     ctx.fillStyle = state.bg || '#fffaf6';
@@ -1285,6 +1695,15 @@
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, W, H);
     ctx.restore();
+
+    // style pattern sits under the text and the photos
+    if (typeof tpl.pattern === 'function') {
+      ctx.save();
+      roundRectPath(ctx, 0, 0, W, H, cfg.radius * s);
+      ctx.clip();
+      tpl.pattern(ctx, m, W);
+      ctx.restore();
+    }
 
     // header
     const brandText = (state.brand || 'K-BOOTH').toUpperCase();
@@ -1412,6 +1831,15 @@
         }
         ctx.restore();
       });
+    }
+
+    // style ornament sits above the photos and the words
+    if (typeof tpl.ornament === 'function') {
+      ctx.save();
+      roundRectPath(ctx, 0, 0, W, H, cfg.radius * s);
+      ctx.clip();
+      tpl.ornament(ctx, m, W);
+      ctx.restore();
     }
 
     // border
@@ -1712,7 +2140,77 @@
     });
   }
 
+  function applySoloTemplate(id) {
+    const tpl = SOLO_TEMPLATES.find((t) => t.id === id);
+    if (!tpl) return;
+    const previous = activeSoloTemplate();
+    // Keep words the user typed. Only swap the caption when it is empty or
+    // still the one the last style put there.
+    const captionIsTemplate = !state.caption || state.caption === previous.caption;
+    state.template = tpl.id;
+    state.bg = tpl.bg;
+    state.border = tpl.border;
+    state.borderWidth = tpl.borderWidth;
+    if (tpl.caption !== undefined && captionIsTemplate) state.caption = tpl.caption;
+    savePrefs();
+    syncPanelUI();
+    $$('#soloStyleGrid .solo-style').forEach((b) => {
+      b.setAttribute('aria-pressed', String(b.dataset.template === tpl.id));
+    });
+    renderStripPreview();
+  }
+
+  // Draw one style chip with the photos the user already took. The chip uses a
+  // compact 2×2 shape, so a tall layout does not turn it into a thin line.
+  function drawTemplateThumb(canvas, tpl) {
+    const W = 220;
+    const saved = {
+      template: state.template, bg: state.bg, border: state.border,
+      borderWidth: state.borderWidth, caption: state.caption, layout: state.layout,
+    };
+    state.layout = 'grid';
+    const m = layoutMetrics(W);
+    canvas.width = W;
+    canvas.height = Math.round(m.H);
+    const ctx = canvas.getContext('2d');
+    state.template = tpl.id;
+    state.bg = tpl.bg;
+    state.border = tpl.border;
+    state.borderWidth = tpl.borderWidth;
+    state.caption = tpl.caption !== undefined ? tpl.caption : state.caption;
+    try {
+      drawStrip(ctx, W, false);
+    } finally {
+      Object.assign(state, saved);
+    }
+  }
+
+  function renderSoloStyleGrid() {
+    if (!el.soloStyleGrid) return;
+    el.soloStyleGrid.innerHTML = '';
+    SOLO_TEMPLATES.forEach((tpl) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'solo-style';
+      button.dataset.template = tpl.id;
+      button.setAttribute('aria-pressed', String(state.template === tpl.id));
+
+      const canvas = document.createElement('canvas');
+      canvas.setAttribute('aria-hidden', 'true');
+      drawTemplateThumb(canvas, tpl);
+
+      const label = document.createElement('span');
+      label.textContent = tpl.name;
+
+      button.appendChild(canvas);
+      button.appendChild(label);
+      button.addEventListener('click', () => applySoloTemplate(tpl.id));
+      el.soloStyleGrid.appendChild(button);
+    });
+  }
+
   function syncPanelUI() {
+    $$('#soloStyleGrid .solo-style').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.template === state.template)));
     $$('#bgSwatches .swatch').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.color === state.bg)));
     $$('#borderSwatches .swatch').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.color === state.border)));
     el.borderWidth.value = String(state.borderWidth);
@@ -1735,6 +2233,7 @@
 
   function renderDecorate() {
     syncPanelUI();
+    renderSoloStyleGrid();
     renderStripPreview();
     requestAnimationFrame(() => {
       if (el.stickerLayer) {
