@@ -548,6 +548,7 @@
       'textStickerInput', 'addTextSticker', 'stickerTools', 'sizeDown', 'sizeUp', 'rotateSticker',
       'deleteSticker', 'deselectSticker', 'backToPhotos', 'toSave',
       'finalCanvas', 'downloadStrip', 'downloadHiRes', 'printBtn', 'photoDownloads',
+      'downloadPack', 'downloadStory', 'downloadPrint', 'downloadSquare',
       'backToEdit', 'newSession',
       'toast', 'printArea',
       'ldrBadge', 'openLdr', 'openLdrHero', 'ldrTeaser',
@@ -2315,6 +2316,81 @@
     return `k-booth-${suffix}-${dateStamp().replace(/\./g, '-')}.png`;
   }
 
+  /* ---------------- share sizes ---------------- */
+  const SHARE_FORMATS = {
+    story: { w: 1080, h: 1920, margin: 0.05, suffix: 'story' },
+    print: { w: 1200, h: 1800, margin: 0.04, suffix: 'print-4x6', paper: '#ffffff' },
+    square: { w: 1080, h: 1080, margin: 0.08, suffix: 'square' },
+  };
+
+  // Read the paper colour from the strip, so the extra space matches the frame.
+  function stripTone(canvas) {
+    try {
+      const px = canvas.getContext('2d').getImageData(Math.round(canvas.width / 2), 8, 1, 1).data;
+      if (px[3] > 0) return `rgb(${px[0]}, ${px[1]}, ${px[2]})`;
+    } catch { /* a photo from outside the page can block pixels */ }
+    return '#fffaf6';
+  }
+
+  // One strip, three ready-to-post sizes.
+  function composeShareCanvas(format, strip) {
+    const f = SHARE_FORMATS[format];
+    const source = strip || composeStrip(1800, true);
+    const canvas = document.createElement('canvas');
+    canvas.width = f.w;
+    canvas.height = f.h;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = f.paper || stripTone(source);
+    ctx.fillRect(0, 0, f.w, f.h);
+
+    // Give a tall strip a soft, full-bleed backdrop on story and square sizes.
+    // A browser without canvas filters keeps the plain paper colour instead.
+    if (!f.paper && typeof ctx.filter === 'string') {
+      ctx.save();
+      ctx.globalAlpha = 0.45;
+      ctx.filter = 'blur(30px) brightness(1.08) saturate(1.05)';
+      const cover = Math.max(f.w / source.width, f.h / source.height);
+      const cw = source.width * cover;
+      const ch = source.height * cover;
+      ctx.drawImage(source, (f.w - cw) / 2, (f.h - ch) / 2, cw, ch);
+      ctx.restore();
+      ctx.fillStyle = 'rgba(255, 252, 248, 0.2)';
+      ctx.fillRect(0, 0, f.w, f.h);
+    }
+
+    const margin = Math.round(Math.min(f.w, f.h) * f.margin);
+    const scale = Math.min((f.w - margin * 2) / source.width, (f.h - margin * 2) / source.height);
+    const dw = source.width * scale;
+    const dh = source.height * scale;
+    const dx = (f.w - dw) / 2;
+    const dy = (f.h - dh) / 2;
+    if (f.paper) {
+      ctx.drawImage(source, dx, dy, dw, dh);
+    } else {
+      ctx.save();
+      ctx.shadowColor = 'rgba(60, 40, 45, 0.2)';
+      ctx.shadowBlur = 34;
+      ctx.shadowOffsetY = 12;
+      ctx.drawImage(source, dx, dy, dw, dh);
+      ctx.restore();
+    }
+    return canvas;
+  }
+
+  function downloadShare(format) {
+    downloadCanvas(composeShareCanvas(format), stripFilename(SHARE_FORMATS[format].suffix));
+  }
+
+  function downloadPack() {
+    const strip = composeStrip(1800, true);
+    ['story', 'print', 'square'].forEach((format, index) => {
+      setTimeout(() => {
+        downloadCanvas(composeShareCanvas(format, strip), stripFilename(SHARE_FORMATS[format].suffix));
+      }, index * 650);
+    });
+    toast('Preparing 3 sizes…');
+  }
+
   function printStrip() {
     const canvas = composeStrip(1600, true);
     const url = canvas.toDataURL('image/png');
@@ -3269,6 +3345,10 @@
       downloadCanvas(canvas, stripFilename('hi-res'));
     });
     el.printBtn.addEventListener('click', printStrip);
+    el.downloadPack.addEventListener('click', downloadPack);
+    el.downloadStory.addEventListener('click', () => downloadShare('story'));
+    el.downloadPrint.addEventListener('click', () => downloadShare('print'));
+    el.downloadSquare.addEventListener('click', () => downloadShare('square'));
 
     el.newSession.addEventListener('click', () => {
       if (state.photos.length && !window.confirm('Start a new session? The current photos are cleared.')) return;

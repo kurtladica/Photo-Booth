@@ -18,6 +18,7 @@
 <title>K-BOOTH — Two Places. One Frame. One Beautiful Memory.</title>
   <meta name="referrer" content="no-referrer">
   <meta name="description" content="K-BOOTH is a Korean-style virtual photobooth for long-distance couples. Two devices, two locations, two different days and one photo strip. Pick a frame, take your photo and share the link.">
+  <meta name="author" content="Enzo Acidal">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23fdeef1'/%3E%3Cpath d='M32 48S12 36 12 24a10 10 0 0 1 20-4 10 10 0 0 1 20 4c0 12-20 24-20 24z' fill='%23e39aaa'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -291,7 +292,9 @@
             <button type="button" data-legal="privacy">Privacy Policy</button>
             <button type="button" data-legal="terms">Terms of Service</button>
           </nav>
-          <p class="land-foot-tag">Made with love, across every distance. <span aria-hidden="true">♡</span></p>
+          <p class="land-foot-tag">Made with love, across every distance. <span aria-hidden="true">♡</span>
+            <span class="land-foot-credit">Created by Enzo Acidal</span>
+          </p>
         </footer>
       </div>
     </section>
@@ -837,6 +840,15 @@
           <button type="button" class="secondary wide" id="downloadHiRes">Download high resolution (2×)</button>
           <button type="button" class="secondary wide" id="printBtn">Print the strip</button>
 
+          <h3 class="spaced-top">Share sizes</h3>
+          <p class="hint">Story, 4 × 6 print and square. Each file holds the full strip.</p>
+          <button type="button" class="primary wide" id="downloadPack">Download all 3 sizes</button>
+          <div class="pack-grid">
+            <button type="button" class="secondary" id="downloadStory">Story<br><span>9:16</span></button>
+            <button type="button" class="secondary" id="downloadPrint">Print<br><span>4 × 6</span></button>
+            <button type="button" class="secondary" id="downloadSquare">Square<br><span>1:1</span></button>
+          </div>
+
           <h3 class="spaced-top">Single photos</h3>
           <div class="photo-downloads" id="photoDownloads"></div>
 
@@ -992,6 +1004,7 @@
 
   <footer class="site-foot">
     <span>K-BOOTH · a tiny Korean photo studio</span>
+    <span>Created by Enzo Acidal</span>
     <span>Made for cameras and soft light · no account needed</span>
   </footer>
 </div>

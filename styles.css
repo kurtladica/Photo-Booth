@@ -1002,6 +1002,9 @@ input[type="range"]::-moz-range-thumb {
   box-shadow: 0 30px 60px -32px rgba(88, 58, 70, 0.6);
 }
 .save-panel h3 { font-size: 1.1rem; margin-bottom: 12px; }
+.pack-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 8px 0 18px; }
+.pack-grid button { padding: 10px 6px; font-size: 0.76rem; line-height: 1.15; }
+.pack-grid button span { display: block; margin-top: 3px; font-size: 0.68rem; color: var(--muted); font-weight: 400; }
 .photo-downloads { display: grid; gap: 8px; }
 .dl-row {
   display: flex;
@@ -1963,6 +1966,15 @@ body.on-landing .app { padding-bottom: 0; }
 .land-foot-links button { padding: 4px 0; border: 0; background: none; font-size: 0.86rem; color: var(--body); text-decoration: none; cursor: pointer; }
 .land-foot-links a:hover,
 .land-foot-links button:hover { color: var(--rose); }
+.land-foot-credit {
+  display: block;
+  margin-top: 6px;
+  font-family: var(--font-ui);
+  font-style: normal;
+  font-size: 0.74rem;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
 .land-foot-tag {
   grid-column: 1 / -1;
   margin-top: 16px;
