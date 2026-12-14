@@ -102,6 +102,9 @@
       return 'You made several booths in the last hour. Wait a little and try again.';
     }
     if (/expired/i.test(raw)) return raw || 'This session has expired.';
+    if (/could not find the function|function .* does not exist/i.test(raw)) {
+      return 'This action is not switched on for this project yet. Run the latest supabase/schema.sql.';
+    }
     return raw || 'Something went wrong. Try again.';
   }
 
@@ -611,6 +614,58 @@
     }, 'image/jpeg', 0.92);
   }
 
+  /* A photo file is a full replacement for the camera: blocked camera,
+   * desktop without a webcam, or simply a better picture from the phone. */
+  function importPhoto(file) {
+    if (!file) return;
+    if (!/^image\//.test(file.type || '')) {
+      camError('That file is not an image. Choose a JPEG or PNG.');
+      return;
+    }
+    camError('');
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const target = 4 / 5;
+        let sw = img.naturalWidth;
+        let sh = img.naturalHeight;
+        let sx = 0;
+        let sy = 0;
+        if (sw / sh > target) { sw = sh * target; sx = (img.naturalWidth - sw) / 2; }
+        else { sh = sw / target; sy = (img.naturalHeight - sh) / 2; }
+        const scale = Math.min(1, MAX_SIDE / Math.max(sw, sh));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(sw * scale));
+        canvas.height = Math.max(1, Math.round(sh * scale));
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
+        canvas.toBlob((blob) => {
+          if (!blob) { camError('This photo could not be prepared. Try another file.'); return; }
+          if (state.shotUrl) URL.revokeObjectURL(state.shotUrl);
+          state.shotBlob = blob;
+          state.shotUrl = URL.createObjectURL(blob);
+          el.asyncShot.src = state.shotUrl;
+          el.asyncReview.hidden = false;
+          el.asyncControls.hidden = true;
+          el.asyncReviewActions.hidden = false;
+          el.asyncProgress.hidden = true;
+          el.asyncCamLoading.hidden = true;
+          el.asyncCamError.hidden = true;
+          stopCamera();
+          track('photo_uploaded');
+        }, 'image/jpeg', 0.92);
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      camError('This photo could not be opened. Try a JPEG or PNG file.');
+    };
+    img.src = url;
+  }
+
   function retake() {
     state.pendingPath = null;
     state.uploadedPath = null;
@@ -848,6 +903,7 @@
     if (el.asyncInviteMeta && window.KBOOTH_LDR) {
       el.asyncInviteMeta.textContent = `Template: ${window.KBOOTH_LDR.byId(current.templateId || state.template).name} · Session ${s.id}`;
     }
+    if (el.asyncExpiry) el.asyncExpiry.textContent = expiryText(current.expiresAt);
     if (el.asyncOwnLinkBox) {
       const mine = s.role === 'host' && s.token ? hostUrl(s.id, s.token, s.joinToken) : '';
       el.asyncOwnLinkBox.hidden = !mine;
@@ -876,6 +932,12 @@
     }
     if (el.asyncOwnerCaption) {
       el.asyncOwnerCaption.textContent = text;
+    }
+    if (el.asyncWaiting) {
+      const open = view.status !== 'COMPLETED' && view.status !== 'EXPIRED';
+      el.asyncWaiting.textContent = open && view.createdAt
+        ? `Waiting since ${whenText(view.createdAt)} · ${sinceText(view.createdAt)}.`
+        : '';
     }
     const done = view.status === 'COMPLETED';
     if (el.asyncFinalCta) el.asyncFinalCta.hidden = !done;
@@ -933,6 +995,104 @@
       }
     }
     copyLink();
+  }
+
+  /* A ready message for the partner, so the link is not left unopened. */
+  function nudgeText() {
+    const url = el.asyncInviteLink ? el.asyncInviteLink.value : '';
+    return `I saved my photo for our K-BOOTH strip ♡ Add yours to finish it: ${url}`;
+  }
+
+  function hasInviteLink() {
+    if (el.asyncInviteLink && el.asyncInviteLink.value) return true;
+    toast('No invitation link on this device. Start a new booth.');
+    return false;
+  }
+
+  async function nudgePartner() {
+    if (!hasInviteLink()) return;
+    const url = el.asyncInviteLink.value;
+    track('invite_nudged');
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: 'Finish our K-BOOTH strip', text: nudgeText(), url });
+        return;
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+      }
+    }
+    await copyText(url, 'Link copied. Paste it in a message to your partner.');
+  }
+
+  function nudgeWhatsApp() {
+    if (!hasInviteLink()) return;
+    track('invite_nudged');
+    window.open(`https://wa.me/?text=${encodeURIComponent(nudgeText())}`, '_blank', 'noopener');
+  }
+
+  function nudgeSms() {
+    if (!hasInviteLink()) return;
+    track('invite_nudged');
+    location.href = `sms:?&body=${encodeURIComponent(nudgeText())}`;
+  }
+
+  /* Waiting time and expiry, so nobody wonders if the link still works. */
+  function whenText(iso) {
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return '';
+    const day = d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+    const time = d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+    return `${day}, ${time}`;
+  }
+
+  function sinceText(iso) {
+    const started = new Date(iso).getTime();
+    if (!started) return '';
+    const mins = Math.max(0, Math.round((Date.now() - started) / 60000));
+    if (mins < 1) return 'just now';
+    if (mins < 60) return `${mins} min ago`;
+    const hours = Math.round(mins / 60);
+    if (hours < 24) return `${hours} h ago`;
+    return `${Math.round(hours / 24)} d ago`;
+  }
+
+  function expiryText(iso) {
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return '';
+    return `This booth and both photos are deleted on ${d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}.`;
+  }
+
+  /* Delete both photos and the session now, not in 14 days. */
+  async function deleteBooth() {
+    const s = state.session;
+    if (!s.id || !s.token) return;
+    if (!window.confirm('Delete this booth and both photos now? This cannot be undone.')) return;
+    showError(el.asyncInviteError, '');
+    if (el.asyncDelete) el.asyncDelete.disabled = true;
+    try {
+      const client = await getClient();
+      const view = s.view || {};
+      const paths = [view.p1Photo, view.p2Photo].filter(Boolean);
+      if (paths.length) {
+        const { error } = await client.storage.from(BUCKET).remove(paths);
+        if (error) throw error;
+      }
+      const { error } = await client.rpc('booth_delete', { p_id: s.id, p_token: s.token });
+      if (error) throw error;
+      clearStore();
+      stopWatching();
+      state.session.id = null;
+      state.session.role = null;
+      state.session.token = null;
+      state.session.view = null;
+      state.session.joinToken = null;
+      toast('Your booth and both photos are deleted.');
+      go('welcome');
+    } catch (err) {
+      showError(el.asyncInviteError, friendly(err));
+    } finally {
+      if (el.asyncDelete) el.asyncDelete.disabled = false;
+    }
   }
 
   /* ------------------------------------------------------------------ */
@@ -1099,6 +1259,18 @@
       target.getContext('2d').drawImage(canvas, 0, 0);
       state.finalCanvas = canvas;
       showError(el.asyncFinalError, '');
+      if (window.KBOOTH_MEMORIES) {
+        window.KBOOTH_MEMORIES.add({
+          key: `ldr-${s.sessionId}`,
+          title: [s.p1Name, s.p2Name].filter(Boolean).join(' & ') || 'Our strip',
+          kind: 'shared',
+          canvas,
+        });
+      }
+      if (el.asyncShareSizes) {
+        const probe = new File([new Blob([new Uint8Array([137, 80, 78, 71])], { type: 'image/png' })], 'probe.png', { type: 'image/png' });
+        el.asyncShareSizes.hidden = !canShareFiles(probe);
+      }
     } catch (err) {
       showError(el.asyncFinalError, friendly(err));
     }
@@ -1163,6 +1335,128 @@
     toast('Sharing images is not available here. Use Download PNG.');
   }
 
+  /* ---------------- final strip: ready-to-post sizes ---------------- */
+  const FINAL_FORMATS = {
+    story: { w: 1080, h: 1920, margin: 0.05, suffix: 'story' },
+    print: { w: 1200, h: 1800, margin: 0.04, suffix: 'print-4x6', paper: '#ffffff' },
+    square: { w: 1080, h: 1080, margin: 0.08, suffix: 'square' },
+  };
+
+  function finalPaperTone(canvas) {
+    try {
+      const px = canvas.getContext('2d').getImageData(Math.round(canvas.width / 2), 8, 1, 1).data;
+      if (px[3] > 0) return `rgb(${px[0]}, ${px[1]}, ${px[2]})`;
+    } catch { /* a photo from outside the page can block pixels */ }
+    return '#fffaf6';
+  }
+
+  function finalShareCanvas(format) {
+    const f = FINAL_FORMATS[format];
+    const source = state.finalCanvas;
+    if (!f || !source) return null;
+    const canvas = document.createElement('canvas');
+    canvas.width = f.w;
+    canvas.height = f.h;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = f.paper || finalPaperTone(source);
+    ctx.fillRect(0, 0, f.w, f.h);
+
+    if (!f.paper && typeof ctx.filter === 'string') {
+      ctx.save();
+      ctx.globalAlpha = 0.45;
+      ctx.filter = 'blur(30px) brightness(1.08) saturate(1.05)';
+      const cover = Math.max(f.w / source.width, f.h / source.height);
+      const cw = source.width * cover;
+      const ch = source.height * cover;
+      ctx.drawImage(source, (f.w - cw) / 2, (f.h - ch) / 2, cw, ch);
+      ctx.restore();
+      ctx.fillStyle = 'rgba(255, 252, 248, 0.2)';
+      ctx.fillRect(0, 0, f.w, f.h);
+    }
+
+    const margin = Math.round(Math.min(f.w, f.h) * f.margin);
+    const scale = Math.min((f.w - margin * 2) / source.width, (f.h - margin * 2) / source.height);
+    const dw = source.width * scale;
+    const dh = source.height * scale;
+    const dx = (f.w - dw) / 2;
+    const dy = (f.h - dh) / 2;
+    if (f.paper) {
+      ctx.drawImage(source, dx, dy, dw, dh);
+    } else {
+      ctx.save();
+      ctx.shadowColor = 'rgba(60, 40, 45, 0.2)';
+      ctx.shadowBlur = 34;
+      ctx.shadowOffsetY = 12;
+      ctx.drawImage(source, dx, dy, dw, dh);
+      ctx.restore();
+    }
+    return canvas;
+  }
+
+  function finalFileName(format) {
+    const id = (state.session.view && state.session.view.sessionId) || 'strip';
+    const name = `k-booth-${FINAL_FORMATS[format].suffix}-${id}`.toLowerCase().replace(/[^a-z0-9-]+/g, '-');
+    return `${name}.png`;
+  }
+
+  function canvasBlob(canvas) {
+    return new Promise((resolve) => {
+      try { canvas.toBlob(resolve, 'image/png'); } catch { resolve(null); }
+    });
+  }
+
+  function saveBlob(blob, name) {
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = name;
+    link.rel = 'noopener';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 6000);
+  }
+
+  function canShareFiles(file) {
+    try { return !!(navigator.canShare && navigator.canShare({ files: [file] })); } catch { return false; }
+  }
+
+  async function downloadFinalSize(format) {
+    const canvas = finalShareCanvas(format);
+    if (!canvas) { showError(el.asyncFinalError, 'The strip is not ready yet.'); return; }
+    const blob = await canvasBlob(canvas);
+    if (!blob) { showError(el.asyncFinalError, 'The file could not be made. Try again.'); return; }
+    saveBlob(blob, finalFileName(format));
+    track('strip_downloaded');
+  }
+
+  function downloadFinalPack() {
+    const formats = ['story', 'print', 'square'];
+    if (!state.finalCanvas) { showError(el.asyncFinalError, 'The strip is not ready yet.'); return; }
+    formats.forEach((format, index) => {
+      setTimeout(() => { downloadFinalSize(format); }, index * 700);
+    });
+    toast('Preparing 3 sizes…');
+  }
+
+  async function shareFinalSize(format) {
+    const canvas = finalShareCanvas(format);
+    if (!canvas) { showError(el.asyncFinalError, 'The strip is not ready yet.'); return; }
+    const blob = await canvasBlob(canvas);
+    if (!blob) return;
+    const file = new File([blob], finalFileName(format), { type: 'image/png' });
+    if (canShareFiles(file)) {
+      try {
+        await navigator.share({ files: [file], title: 'Our K-BOOTH strip', text: 'One frame, two places ♡' });
+        return;
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+      }
+    }
+    saveBlob(blob, finalFileName(format));
+    toast('Sharing images is not available here. The file was downloaded.');
+  }
+
   /* ------------------------------------------------------------------ */
   /* Resume and routing                                                 */
   /* ------------------------------------------------------------------ */
@@ -1220,6 +1514,10 @@
       'asyncJoinBack',
       'asyncFinalCanvas', 'asyncFinalNames', 'asyncFinalMeta', 'asyncDownload', 'asyncShareFinal',
       'asyncFinalStatus', 'asyncFinalError', 'asyncFinalHome',
+      'asyncNudge', 'asyncNudgeWa', 'asyncNudgeSms', 'asyncWaiting', 'asyncExpiry', 'asyncDelete',
+      'asyncPhotoFile', 'asyncUploadLabel',
+      'asyncDownloadPack', 'asyncDownloadStory', 'asyncDownloadPrint', 'asyncDownloadSquare',
+      'asyncShareSizes', 'asyncShareStory', 'asyncShareSquare',
     ];
     ids.forEach((id) => { el[id] = document.getElementById(id); });
   }
@@ -1254,8 +1552,26 @@
     }
 
     if (el.asyncCopyLink) el.asyncCopyLink.addEventListener('click', copyLink);
+    if (el.asyncCopyLink) el.asyncCopyLink.addEventListener('click', () => track('invite_copied'));
     if (el.asyncCopyHostLink) el.asyncCopyHostLink.addEventListener('click', copyHostLink);
     if (el.asyncShareLink) el.asyncShareLink.addEventListener('click', shareLink);
+    if (el.asyncNudge) el.asyncNudge.addEventListener('click', nudgePartner);
+    if (el.asyncNudgeWa) el.asyncNudgeWa.addEventListener('click', nudgeWhatsApp);
+    if (el.asyncNudgeSms) el.asyncNudgeSms.addEventListener('click', nudgeSms);
+    if (el.asyncDelete) el.asyncDelete.addEventListener('click', deleteBooth);
+    if (el.asyncPhotoFile) {
+      el.asyncPhotoFile.addEventListener('change', () => {
+        const file = el.asyncPhotoFile.files && el.asyncPhotoFile.files[0];
+        el.asyncPhotoFile.value = '';
+        importPhoto(file);
+      });
+    }
+    if (el.asyncDownloadPack) el.asyncDownloadPack.addEventListener('click', downloadFinalPack);
+    if (el.asyncDownloadStory) el.asyncDownloadStory.addEventListener('click', () => downloadFinalSize('story'));
+    if (el.asyncDownloadPrint) el.asyncDownloadPrint.addEventListener('click', () => downloadFinalSize('print'));
+    if (el.asyncDownloadSquare) el.asyncDownloadSquare.addEventListener('click', () => downloadFinalSize('square'));
+    if (el.asyncShareStory) el.asyncShareStory.addEventListener('click', () => shareFinalSize('story'));
+    if (el.asyncShareSquare) el.asyncShareSquare.addEventListener('click', () => shareFinalSize('square'));
     if (el.asyncOpenFinal) {
       el.asyncOpenFinal.addEventListener('click', async () => {
         try {

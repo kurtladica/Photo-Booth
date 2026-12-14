@@ -99,6 +99,32 @@
     'K-BOOTH · a tiny Korean photo studio': 'K-BOOTH · 작은 한국식 사진관',
     'Made for cameras and soft light · no account needed': '카메라와 부드러운 빛을 위해 · 가입 없이 이용',
 
+    /* update notes popup */
+    'Update · December 2026': '업데이트 · 2026년 12월',
+    "What's new in K-BOOTH": 'K-BOOTH 새 소식',
+    'Six new things to help you finish your strip together.': '두 사람이 함께 스트립을 완성하는 데 도움이 될 여섯 가지 새 기능이에요.',
+    'Nudge your partner': '파트너에게 알림 보내기',
+    'Send a gentle reminder from the waiting screen. Works with WhatsApp, SMS or a copied link.':
+      '대기 화면에서 부드럽게 알려 주세요. WhatsApp, 문자, 링크 복사로 보낼 수 있어요.',
+    'No camera? Upload a photo': '카메라가 없나요? 사진 올리기',
+    'Choose a photo file from your phone instead of using the camera.':
+      '카메라 대신 휴대폰에 있는 사진 파일을 골라 주세요.',
+    'Search and save templates': '템플릿 검색과 즐겨찾기',
+    'Find a frame fast, and keep your favourites in one place.':
+      '프레임을 빠르게 찾고, 즐겨찾기는 한곳에 모아 두세요.',
+    'Your best strips, kept close': '가장 좋은 스트립은 가까이에',
+    'Finished strips are saved on your own device, so you can come back to them.':
+      '완성된 스트립은 내 기기에 저장돼 언제든 다시 볼 수 있어요.',
+    'Three sizes for your shared strip': '함께 만든 스트립, 세 가지 크기',
+    'Download it for a story, a 4×6 print or a square post.':
+      '스토리, 4×6 인화, 정사각형 게시물로 내려받으세요.',
+    'Delete any time': '언제든 삭제',
+    'Remove your booth and both photos from the privacy page.':
+      '개인정보 처리방침 화면에서 부스와 두 사람의 사진을 지울 수 있어요.',
+    'Got it': '확인',
+    'This note shows once for each update.': '이 안내는 업데이트마다 한 번만 보여요.',
+    'Close update notes': '업데이트 안내 닫기',
+
     /* shared booth · create */
     'Shared booth · step 1 of 2': '함께 찍는 부스 · 1/2',
     'Start a shared booth': '함께 찍는 부스 시작',

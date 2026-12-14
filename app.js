@@ -554,6 +554,7 @@
       'toast', 'printArea',
       'ldrBadge', 'openLdr', 'openLdrHero', 'ldrTeaser',
       'templateFilters', 'galleryCount', 'templateGrid', 'selectedTemplateName',
+      'templateSearch', 'favFilter', 'templateEyebrow', 'landMemories',
       'continueTemplate', 'backFromTemplates',
       'templateModal', 'modalPreview', 'modalCategory', 'modalName', 'modalDesc', 'modalMeta',
       'modalSelect', 'modalCancel', 'closeTemplateModal',
@@ -569,6 +570,7 @@
       'landingExplore', 'landingGallery', 'landFeatureStrip', 'landEmotionStrip',
       'landNav', 'landBurger', 'landMenu',
       'legalModal', 'legalTitle', 'legalBody', 'legalClose',
+      'whatsNew', 'whatsNewOk', 'whatsNewClose',
     ];
     ids.forEach((id) => { el[id] = document.getElementById(id); });
     el.screens = $$('.screen');
@@ -2258,6 +2260,14 @@
     const ctx = el.finalCanvas.getContext('2d');
     drawStrip(ctx, W, true);
     prepareShareFiles();
+    if (window.KBOOTH_MEMORIES) {
+      window.KBOOTH_MEMORIES.add({
+        key: `solo-${window.KBOOTH_MEMORIES.signature(el.finalCanvas)}`,
+        title: 'Solo strip',
+        kind: 'solo',
+        canvas: el.finalCanvas,
+      });
+    }
 
     el.photoDownloads.innerHTML = '';
     state.photos.forEach((photo, index) => {
@@ -2580,9 +2590,47 @@
   }
 
   /* ---- gallery ---- */
+  const FAV_KEY = 'k-booth-tpl-favs-v1';
+
+  function loadFavs() {
+    try {
+      const list = JSON.parse(localStorage.getItem(FAV_KEY) || '[]');
+      return Array.isArray(list) ? list.filter((id) => typeof id === 'string') : [];
+    } catch { return []; }
+  }
+
+  function saveFavs() {
+    try { localStorage.setItem(FAV_KEY, JSON.stringify(ldr.favs)); } catch { /* private mode */ }
+  }
+
+  function toggleFav(id) {
+    if (!Array.isArray(ldr.favs)) ldr.favs = loadFavs();
+    const at = ldr.favs.indexOf(id);
+    if (at >= 0) ldr.favs.splice(at, 1);
+    else ldr.favs.push(id);
+    saveFavs();
+    $$('#templateGrid [data-fav]').forEach((btn) => {
+      btn.setAttribute('aria-pressed', String(ldr.favs.includes(btn.dataset.fav)));
+    });
+    if (ldr.favOnly) filterGallery(ldr.filter);
+    toast(at >= 0 ? 'Removed from favourites.' : 'Saved to favourites.');
+  }
+
+  function setTemplateCountLabels() {
+    const n = LDR.TEMPLATES.length;
+    if (el.ldrBadge) el.ldrBadge.textContent = `LDR studio · ${n} templates`;
+    if (el.templateEyebrow) el.templateEyebrow.textContent = `LDR studio · ${n} templates`;
+  }
+
   function ensureGallery() {
     if (ldr.galleryBuilt) { updateGallerySelection(); return; }
     ldr.galleryBuilt = true;
+    ldr.favs = loadFavs();
+    ldr.query = ldr.query || '';
+    ldr.favOnly = !!ldr.favOnly;
+    setTemplateCountLabels();
+    if (el.templateSearch) el.templateSearch.value = ldr.query;
+    if (el.favFilter) el.favFilter.setAttribute('aria-pressed', String(ldr.favOnly));
 
     el.templateFilters.innerHTML = '';
     LDR.CATEGORIES.forEach((cat) => {
@@ -2602,6 +2650,7 @@
       card.dataset.id = tpl.id;
       card.dataset.category = tpl.category;
       card.innerHTML = `
+        <button type="button" class="tpl-fav" data-fav="${tpl.id}" aria-pressed="${ldr.favs.includes(tpl.id)}" aria-label="Save ${escapeHtml(tpl.name)} to favourites">♥</button>
         <button type="button" class="tpl-preview-btn" data-preview="${tpl.id}" aria-label="Preview ${escapeHtml(tpl.name)}">
           <span class="tpl-preview"><span class="tpl-selected-badge">Selected</span></span>
         </button>
@@ -2627,14 +2676,30 @@
 
   function filterGallery(cat) {
     ldr.filter = cat;
+    const query = (ldr.query || '').trim().toLowerCase();
     let shown = 0;
     $$('#templateFilters .filter-pill').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.cat === cat)));
     $$('#templateGrid .template-card').forEach((card) => {
-      const show = cat === 'All' || card.dataset.category === cat;
+      const tpl = LDR.byId(card.dataset.id);
+      const haystack = `${tpl.name} ${tpl.category} ${tpl.desc || ''}`.toLowerCase();
+      const okCat = cat === 'All' || card.dataset.category === cat;
+      const okQuery = !query || haystack.includes(query);
+      const okFav = !ldr.favOnly || (ldr.favs || []).includes(card.dataset.id);
+      const show = okCat && okQuery && okFav;
       card.hidden = !show;
       if (show) shown += 1;
     });
-    el.galleryCount.textContent = `${shown} template${shown === 1 ? '' : 's'} · ${cat === 'All' ? 'every mood' : cat.toLowerCase()}`;
+    if (!shown) {
+      el.galleryCount.textContent = query || ldr.favOnly
+        ? 'No templates match. Try another word, or clear the favourites filter.'
+        : 'No templates in this category.';
+      return;
+    }
+    const parts = [`${shown} of ${LDR.TEMPLATES.length} templates`];
+    if (ldr.favOnly) parts.push('favourites');
+    if (query) parts.push(`“${query}”`);
+    if (cat !== 'All') parts.push(cat.toLowerCase());
+    el.galleryCount.textContent = parts.join(' · ');
   }
 
   function updateGallerySelection() {
@@ -3105,7 +3170,24 @@
       if (btn) filterGallery(btn.dataset.cat);
     });
 
+    if (el.templateSearch) {
+      el.templateSearch.addEventListener('input', () => {
+        ldr.query = el.templateSearch.value;
+        filterGallery(ldr.filter);
+      });
+    }
+
+    if (el.favFilter) {
+      el.favFilter.addEventListener('click', () => {
+        ldr.favOnly = !ldr.favOnly;
+        el.favFilter.setAttribute('aria-pressed', String(ldr.favOnly));
+        filterGallery(ldr.filter);
+      });
+    }
+
     el.templateGrid.addEventListener('click', (event) => {
+      const fav = event.target.closest('[data-fav]');
+      if (fav) { toggleFav(fav.dataset.fav); return; }
       const preview = event.target.closest('[data-preview]');
       if (preview) { openTemplatePreview(preview.dataset.preview); return; }
       const select = event.target.closest('[data-select]');
@@ -3505,6 +3587,8 @@
         ['p', 'A shared booth expires 14 days after it is made. One day later the booth and both photos are deleted automatically. A finished strip is deleted the same way. Download your strip before then.'],
         ['h4', 'What stays on your device'],
         ['p', 'The app saves your last choices in local storage: layout, countdown, template, names and camera choice. Clear your browser data to remove them.'],
+        ['h4', 'Our memories'],
+        ['p', 'Finished strips are also kept in this browser, in the “Our memories” screen, so you can find them after a shared booth ends. They never leave your device. Remove them there, or clear your browser data.'],
         ['h4', 'Camera'],
         ['p', 'The camera opens only after you allow it. You can block it at any time in your browser settings.'],
         ['h4', 'Counting'],
@@ -3649,6 +3733,38 @@
     if (landing.lastFocus && landing.lastFocus.focus) landing.lastFocus.focus();
   }
 
+  /* Update notes: one popup per release, on the first visit after it lands. */
+  const WHATS_NEW_KEY = 'k-booth-whatsnew-seen';
+  const WHATS_NEW_VERSION = '2026-12';
+
+  function openWhatsNew() {
+    if (!el.whatsNew) return;
+    landing.lastFocus = document.activeElement;
+    el.whatsNew.hidden = false;
+    document.body.style.overflow = 'hidden';
+    try { localStorage.setItem(WHATS_NEW_KEY, WHATS_NEW_VERSION); } catch { /* private mode */ }
+    if (el.whatsNewOk) el.whatsNewOk.focus();
+  }
+
+  function closeWhatsNew() {
+    if (!el.whatsNew || el.whatsNew.hidden) return;
+    el.whatsNew.hidden = true;
+    document.body.style.overflow = '';
+    if (landing.lastFocus && landing.lastFocus.focus) landing.lastFocus.focus();
+  }
+
+  function maybeShowWhatsNew() {
+    if (!el.whatsNew) return;
+    let seen = null;
+    try { seen = localStorage.getItem(WHATS_NEW_KEY); } catch { /* private mode */ }
+    if (seen === WHATS_NEW_VERSION) return;
+    setTimeout(() => {
+      // A shared-booth link opens its own screen at once; do not cover it.
+      if (state.screen !== 'welcome' || !el.whatsNew.hidden || document.body.style.overflow) return;
+      openWhatsNew();
+    }, 900);
+  }
+
   function createBooth() {
     ensureGallery();
     openGalleryFrom('start');
@@ -3711,6 +3827,7 @@
       if (event.key !== 'Escape') return;
       if (el.landNav && el.landNav.classList.contains('is-open')) setLandMenu(false);
       closeLegal();
+      closeWhatsNew();
     });
 
     $$('.land-foot-links [data-legal]').forEach((btn) => {
@@ -3722,6 +3839,15 @@
         if (event.target.closest('[data-close-legal]')) closeLegal();
       });
     }
+
+    if (el.whatsNewOk) el.whatsNewOk.addEventListener('click', closeWhatsNew);
+    if (el.whatsNewClose) el.whatsNewClose.addEventListener('click', closeWhatsNew);
+    if (el.whatsNew) {
+      el.whatsNew.addEventListener('click', (event) => {
+        if (event.target.closest('[data-close-whatsnew]')) closeWhatsNew();
+      });
+    }
+    maybeShowWhatsNew();
   }
 
   /* ---------------- init ---------------- */

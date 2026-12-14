@@ -416,7 +416,15 @@ create policy booth_photo_read on storage.objects
     and public.booth_is_viewer((storage.foldername(name))[1])
   );
 
--- No update or delete policy: a saved photo can never be replaced.
+-- No update policy: a saved photo can never be replaced. A delete is
+-- allowed for the two people in the booth, so "Delete our photos now" works.
+drop policy if exists booth_photo_delete on storage.objects;
+create policy booth_photo_delete on storage.objects
+  for delete to authenticated
+  using (
+    bucket_id = 'session-photos'
+    and public.booth_is_viewer((storage.foldername(name))[1])
+  );
 
 /* ------------------------------------------------------------------ */
 /* Realtime (status updates)                                          */
@@ -466,6 +474,47 @@ create policy booth_event_insert on public.booth_events
 
 grant insert on public.booth_events to authenticated;
 grant usage, select on sequence public.booth_events_id_seq to authenticated;
+
+-- Funnel counts for the small private dashboard (stats.html).
+-- Only totals leave the database: no photo, name or session id.
+create or replace function public.booth_funnel(p_days integer default 30)
+returns table (name text, events bigint)
+language sql
+security definer
+stable
+set search_path = public, pg_temp
+as $$
+  select e.name, count(*) as events
+    from public.booth_events e
+   where e.created_at > now() - make_interval(days => greatest(1, least(365, coalesce(p_days, 30))))
+   group by e.name
+   order by count(*) desc;
+$$;
+
+revoke all on function public.booth_funnel(integer) from public;
+grant execute on function public.booth_funnel(integer) to anon, authenticated;
+
+-- Delete a booth and both photo rows now, for either partner.
+create or replace function public.booth_delete(p_id text, p_token text)
+returns boolean
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_role text := public.booth_token_role(p_id, p_token);
+begin
+  if v_role is null then
+    raise exception 'This link does not belong to the booth.';
+  end if;
+  delete from public.booth_events where session_id = p_id;
+  delete from public.booth_sessions where id = p_id;
+  return true;
+end;
+$$;
+
+revoke all on function public.booth_delete(text, text) from public;
+grant execute on function public.booth_delete(text, text) to anon, authenticated;
 
 /* ------------------------------------------------------------------ */
 /* Service role needs table rights for the cleanup function           */

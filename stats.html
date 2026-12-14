@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>K-BOOTH · Funnel</title>
+<style>
+  :root { --ink: #3b2233; --muted: #8a6573; --rose: #d99aae; --paper: #fff9f3; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 32px 18px 64px;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: "Jost", system-ui, sans-serif;
+  }
+  main { max-width: 720px; margin: 0 auto; }
+  h1 { font-size: 1.6rem; margin: 0 0 4px; }
+  p.lede { color: var(--muted); margin: 0 0 20px; font-size: 0.9rem; }
+  .bar { display: flex; gap: 8px; align-items: center; margin-bottom: 20px; flex-wrap: wrap; }
+  button {
+    border: 1px solid var(--rose); background: #fff; color: var(--ink);
+    border-radius: 999px; padding: 7px 16px; font: inherit; font-size: 0.82rem; cursor: pointer;
+  }
+  button[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: #fff; }
+  .row {
+    display: grid; grid-template-columns: 1fr auto; gap: 12px;
+    padding: 12px 16px; border-bottom: 1px solid #f0e2e6; background: #fff;
+  }
+  .row:first-child { border-radius: 14px 14px 0 0; }
+  .row:last-child { border-bottom: 0; border-radius: 0 0 14px 14px; }
+  .row b { font-weight: 600; }
+  .row small { display: block; color: var(--muted); font-size: 0.72rem; }
+  .row span { font-variant-numeric: tabular-nums; font-size: 1.05rem; }
+  .note { color: var(--muted); font-size: 0.78rem; margin-top: 16px; }
+  a.back { color: var(--muted); font-size: 0.8rem; }
+</style>
+</head>
+<body>
+<main>
+  <h1>K-BOOTH funnel</h1>
+  <p class="lede">Counts of steps, with no names, photos or session links.</p>
+  <div class="bar">
+    <button type="button" id="days7" aria-pressed="false">Last 7 days</button>
+    <button type="button" id="days30" aria-pressed="true">Last 30 days</button>
+    <span id="status" style="color:var(--muted);font-size:.78rem"></span>
+  </div>
+  <div id="rows"></div>
+  <p class="note" id="note" hidden></p>
+  <p><a class="back" href="/">← Back to K-BOOTH</a></p>
+</main>
+<script src="config.js"></script>
+<script type="module">
+  const CFG = window.KBOOTH_SUPABASE || {};
+  const STEPS = [
+    ['landing_view', 'Landing page opened'],
+    ['booth_created', 'Shared booth made'],
+    ['invite_copied', 'Invitation link copied'],
+    ['invite_nudged', 'Partner nudged'],
+    ['link_opened', 'Partner opened the link'],
+    ['photo_uploaded', 'Photo added from a file'],
+    ['p1_saved', 'First photo saved'],
+    ['p2_saved', 'Second photo saved'],
+    ['strip_downloaded', 'Strip downloaded or shared'],
+  ];
+  let days = 30;
+  const rows = document.getElementById('rows');
+  const status = document.getElementById('status');
+  const note = document.getElementById('note');
+
+  function show(text) { status.textContent = text || ''; }
+  function btn(id, on) { document.getElementById(id).setAttribute('aria-pressed', String(on)); }
+
+  async function load() {
+    rows.innerHTML = '';
+    note.hidden = true;
+    show('Loading…');
+    try {
+      const mod = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm');
+      const client = mod.createClient(CFG.url, CFG.anonKey);
+      const { data, error } = await client.rpc('booth_funnel', { p_days: days });
+      if (error) throw error;
+      const counts = new Map((data || []).map((r) => [r.name, Number(r.events) || 0]));
+      const first = counts.get('landing_view') || 0;
+      STEPS.forEach(([key, label]) => {
+        const count = counts.get(key) || 0;
+        const share = first ? Math.round((count / first) * 100) : 0;
+        const row = document.createElement('div');
+        row.className = 'row';
+        row.innerHTML = `<div><b>${label}</b><small>${first ? share + '% of landing visits' : key}</small></div><span>${count}</span>`;
+        rows.appendChild(row);
+      });
+      const extra = (data || []).filter((r) => !STEPS.some(([k]) => k === r.name));
+      if (extra.length) {
+        note.hidden = false;
+        note.textContent = 'Other events: ' + extra.map((r) => `${r.name} (${r.events})`).join(', ');
+      }
+      show(first ? `${first} landing visits` : 'No events yet');
+    } catch (err) {
+      show('');
+      note.hidden = false;
+      note.textContent = 'The funnel is not switched on yet. Run the latest supabase/schema.sql in Supabase. (' + (err && err.message ? err.message : err) + ')';
+    }
+  }
+
+  document.getElementById('days7').addEventListener('click', () => { days = 7; btn('days7', true); btn('days30', false); load(); });
+  document.getElementById('days30').addEventListener('click', () => { days = 30; btn('days7', false); btn('days30', true); load(); });
+  load();
+</script>
+</body>
+</html>

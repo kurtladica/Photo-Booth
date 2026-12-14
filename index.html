@@ -48,7 +48,7 @@
       <span class="step" data-step="save"><i>6</i><b>Save</b></span>
     </nav>
 
-    <span class="ldr-badge" id="ldrBadge" hidden>LDR studio · 15 templates</span>
+    <span class="ldr-badge" id="ldrBadge" hidden>LDR studio</span>
     <button type="button" class="ghost-btn" id="startOverTop">Start over</button>
   </header>
 
@@ -79,6 +79,7 @@
               <a href="#landingTop">Home</a>
               <a href="#how-it-works">How It Works</a>
               <a href="#templates-preview">Templates</a>
+              <button type="button" class="land-link" id="landMemories">Memories</button>
               <a href="#about">About</a>
             </div>
             <div class="land-nav-actions">
@@ -402,6 +403,7 @@
         <p class="async-error" id="asyncError" role="alert" hidden></p>
 
         <div class="camera-under">
+          <label class="secondary file-label" id="asyncUploadLabel">Use a photo instead<input type="file" id="asyncPhotoFile" accept="image/*" hidden></label>
           <button type="button" class="ghost small" id="asyncLeave">Leave camera</button>
           <p class="camera-help">Camera access needs HTTPS. Nothing is uploaded until you press “Save my photo”.</p>
         </div>
@@ -433,6 +435,15 @@
           </div>
           <p class="hint" id="asyncInviteMeta">Template: Pink Romance</p>
 
+          <div class="async-nudge">
+            <button type="button" class="primary wide" id="asyncNudge">Nudge my partner</button>
+            <div class="nudge-links">
+              <button type="button" class="text-link" id="asyncNudgeWa">Send on WhatsApp</button>
+              <button type="button" class="text-link" id="asyncNudgeSms">Send by Messages</button>
+            </div>
+            <p class="hint async-wait" id="asyncWaiting" aria-live="polite"></p>
+          </div>
+
           <div class="async-final-cta" id="asyncFinalCta" hidden>
             <p>“Your memories are together! Your photobooth is ready.”</p>
             <button type="button" class="primary" id="asyncOpenFinal">Open our strip →</button>
@@ -440,6 +451,8 @@
 
           <p class="async-error" id="asyncInviteError" role="alert" hidden></p>
           <p class="hint">This link is the only key to the session. Keep it private.</p>
+          <p class="hint async-expiry" id="asyncExpiry"></p>
+          <button type="button" class="ghost small danger-text" id="asyncDelete">Delete our photos now</button>
 
           <div class="async-own-link" id="asyncOwnLinkBox" hidden>
             <label class="async-label" for="asyncHostLink">Your own link</label>
@@ -521,6 +534,16 @@
           <div class="async-actions column">
             <button type="button" class="primary" id="asyncDownload">Download PNG</button>
             <button type="button" class="secondary" id="asyncShareFinal">Share the strip</button>
+            <div class="pack-grid async-pack">
+              <button type="button" class="secondary" id="asyncDownloadPack">All 3 sizes<br><span>9:16 · 4 × 6 · 1:1</span></button>
+              <button type="button" class="secondary" id="asyncDownloadStory">Story<br><span>9:16</span></button>
+              <button type="button" class="secondary" id="asyncDownloadPrint">Print<br><span>4 × 6</span></button>
+              <button type="button" class="secondary" id="asyncDownloadSquare">Square<br><span>1:1</span></button>
+            </div>
+            <div class="pack-share" id="asyncShareSizes" hidden>
+              <button type="button" class="secondary" id="asyncShareStory">Share story</button>
+              <button type="button" class="secondary" id="asyncShareSquare">Share square</button>
+            </div>
             <button type="button" class="ghost" id="asyncFinalHome">← Home</button>
           </div>
           <p class="async-error" id="asyncFinalError" role="alert" hidden></p>
@@ -870,14 +893,33 @@
       </div>
     </section>
 
+    <!-- OUR MEMORIES -->
+    <section class="screen" id="screen-memories">
+      <div class="screen-head">
+        <p class="eyebrow">On this device</p>
+        <h2>Our memories</h2>
+        <p>Finished strips you made here. They stay in this browser, even after the shared booth ends.</p>
+      </div>
+      <div class="memories-grid" id="memoriesGrid"></div>
+      <p class="hint" id="memoriesEmpty">No strips yet. Finish a booth and it will appear here.</p>
+      <p class="hint">This gallery is private to this device. Clearing your browser data removes it.</p>
+      <div class="actions">
+        <button type="button" class="ghost" id="memoriesBack">← Home</button>
+      </div>
+    </section>
+
     <!-- LDR · TEMPLATE GALLERY -->
     <section class="screen" id="screen-templates">
       <div class="screen-head">
-        <p class="eyebrow">LDR studio · 15 templates</p>
+        <p class="eyebrow" id="templateEyebrow">LDR studio</p>
         <h2>Pick a template for two</h2>
         <p>Every template holds both partners. Choose a mood, preview it, then add both sides.</p>
       </div>
 
+      <div class="gallery-tools">
+        <input type="search" class="gallery-search" id="templateSearch" placeholder="Search templates" aria-label="Search templates" autocomplete="off">
+        <button type="button" class="filter-pill fav-pill" id="favFilter" aria-pressed="false">♡ Favourites</button>
+      </div>
       <div class="gallery-filters" id="templateFilters" aria-label="Template categories"></div>
       <p class="gallery-count" id="galleryCount"></p>
 
@@ -1021,6 +1063,48 @@
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 <div id="printArea" aria-hidden="true"></div>
 
+<div class="modal whatsnew-modal" id="whatsNew" hidden>
+  <div class="modal-backdrop" data-close-whatsnew></div>
+  <div class="modal-card whatsnew-card" role="dialog" aria-modal="true" aria-labelledby="whatsNewTitle">
+    <button type="button" class="modal-close" id="whatsNewClose" aria-label="Close update notes">✕</button>
+    <div class="whatsnew-body">
+      <span class="whatsnew-kicker">Update · December 2026</span>
+      <h3 id="whatsNewTitle">What's new in K-BOOTH</h3>
+      <p class="whatsnew-lead">Six new things to help you finish your strip together.</p>
+      <ul class="whatsnew-list">
+        <li>
+          <span class="wn-icon" aria-hidden="true">🔔</span>
+          <div class="wn-copy"><b>Nudge your partner</b><span>Send a gentle reminder from the waiting screen. Works with WhatsApp, SMS or a copied link.</span></div>
+        </li>
+        <li>
+          <span class="wn-icon" aria-hidden="true">📁</span>
+          <div class="wn-copy"><b>No camera? Upload a photo</b><span>Choose a photo file from your phone instead of using the camera.</span></div>
+        </li>
+        <li>
+          <span class="wn-icon" aria-hidden="true">🔎</span>
+          <div class="wn-copy"><b>Search and save templates</b><span>Find a frame fast, and keep your favourites in one place.</span></div>
+        </li>
+        <li>
+          <span class="wn-icon" aria-hidden="true">💌</span>
+          <div class="wn-copy"><b>Your best strips, kept close</b><span>Finished strips are saved on your own device, so you can come back to them.</span></div>
+        </li>
+        <li>
+          <span class="wn-icon" aria-hidden="true">📐</span>
+          <div class="wn-copy"><b>Three sizes for your shared strip</b><span>Download it for a story, a 4×6 print or a square post.</span></div>
+        </li>
+        <li>
+          <span class="wn-icon" aria-hidden="true">🗑️</span>
+          <div class="wn-copy"><b>Delete any time</b><span>Remove your booth and both photos from the privacy page.</span></div>
+        </li>
+      </ul>
+      <div class="whatsnew-foot">
+        <button type="button" class="primary wide" id="whatsNewOk">Got it</button>
+        <p class="hint">This note shows once for each update.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
 <div class="modal" id="templateModal" hidden>
   <div class="modal-backdrop" data-close-modal></div>
   <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modalName">
@@ -1054,6 +1138,7 @@
 <script src="ldr-templates.js"></script>
 <script src="lang.js"></script>
 <script src="app.js"></script>
+<script src="memories.js"></script>
 <script type="module" src="async-session.js"></script>
 </body>
 </html>
