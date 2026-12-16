@@ -568,6 +568,7 @@
       'backToLdrPhotos', 'newLdrSession',
       'landingCreate', 'landingJoin', 'landingJoinHero', 'landingJoinHero2', 'landingCreate2',
       'landingExplore', 'landingGallery', 'landFeatureStrip', 'landEmotionStrip',
+      'landingStrips', 'landingMemoriesMore',
       'landNav', 'landBurger', 'landMenu',
       'legalModal', 'legalTitle', 'legalBody', 'legalClose',
       'whatsNew', 'whatsNewOk', 'whatsNewClose',
@@ -621,6 +622,7 @@
     document.body.classList.toggle('on-landing', name === 'welcome');
     document.body.classList.toggle('async-flow', String(name).indexOf('async-') === 0);
     window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (name === 'welcome') refreshLandingStrips();
   }
 
   /* ---------------- setup UI ---------------- */
@@ -2496,7 +2498,37 @@
 
   /* ================= LDR STUDIO ================= */
   const LDR_KEY = 'k-booth-ldr-v1';
-  const LDR = window.KBOOTH_LDR;
+  const ASSET_V = '20261216';
+
+  // The template file is big and is not needed for the first paint. Load it
+  // after the landing screen is up, or as soon as a template is needed.
+  let ldrPromise = null;
+  function loadLdr() {
+    if (window.KBOOTH_LDR) return Promise.resolve(window.KBOOTH_LDR);
+    if (!ldrPromise) {
+      ldrPromise = new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        script.src = `ldr-templates.js?v=${ASSET_V}`;
+        script.async = true;
+        script.onload = () => (window.KBOOTH_LDR ? resolve(window.KBOOTH_LDR) : reject(new Error('Templates missing')));
+        script.onerror = () => { ldrPromise = null; script.remove(); reject(new Error('Templates failed to load')); };
+        document.head.appendChild(script);
+      });
+    }
+    return ldrPromise;
+  }
+  window.KBOOTH_LOAD_LDR = loadLdr;
+  function withTemplates(fn) {
+    loadLdr().then(fn).catch(() => toast('Templates could not load. Check your connection and try again.'));
+  }
+
+  // Thin facade so the rest of this file can use LDR.* before the file arrives.
+  const LDR = {
+    get TEMPLATES() { return window.KBOOTH_LDR ? window.KBOOTH_LDR.TEMPLATES : []; },
+    get CATEGORIES() { return window.KBOOTH_LDR ? window.KBOOTH_LDR.CATEGORIES : ['All']; },
+    byId(id) { return window.KBOOTH_LDR ? window.KBOOTH_LDR.byId(id) : { id, name: '', category: '', designW: 800 }; },
+    render(id, width, data) { return window.KBOOTH_LDR.render(id, width, data); },
+  };
 
   function loadLdrPrefs() {
     const base = {
@@ -3648,7 +3680,7 @@
   }
 
   function buildLandingGallery() {
-    if (!el.landingGallery || landing.built) return;
+    if (!el.landingGallery || landing.built || !window.KBOOTH_LDR) return;
     landing.built = true;
     el.landingGallery.innerHTML = LANDING_TEMPLATES.map((id) => {
       const tpl = LDR.byId(id);
@@ -3661,7 +3693,7 @@
 
   async function paintLandingArt() {
     const data = await landingArt();
-    if (!el.landingGallery) return;
+    if (!el.landingGallery || !window.KBOOTH_LDR) return;
     LANDING_TEMPLATES.forEach((id) => {
       const holder = el.landingGallery.querySelector(`[data-canvas="${id}"]`);
       if (!holder || holder.dataset.painted) return;
@@ -3680,6 +3712,49 @@
       paintCanvas(el.landEmotionStrip, LDR.render('midnight-love', 460, data));
       el.landEmotionStrip.dataset.painted = '1';
     }
+  }
+
+  // Real finished strips kept on this device, shown on the landing page.
+  let landingStripUrls = [];
+  async function refreshLandingStrips() {
+    const grid = el.landingStrips;
+    const section = document.getElementById('your-strips');
+    if (!grid || !section || !window.KBOOTH_MEMORIES) return;
+    let items = [];
+    try { items = await window.KBOOTH_MEMORIES.list(); } catch { items = []; }
+    landingStripUrls.forEach((url) => URL.revokeObjectURL(url));
+    landingStripUrls = [];
+    if (!items || !items.length) {
+      grid.textContent = '';
+      section.hidden = true;
+      return;
+    }
+    section.hidden = false;
+    grid.textContent = '';
+    items.slice(0, 4).forEach((record) => {
+      const fig = document.createElement('figure');
+      fig.className = 'land-strip';
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.setAttribute('aria-label', `Open ${record.title || 'Our strip'} in your memories`);
+      const url = URL.createObjectURL(record.blob);
+      landingStripUrls.push(url);
+      const img = document.createElement('img');
+      img.src = url;
+      img.alt = `Finished K-BOOTH strip: ${record.title || 'Our strip'}`;
+      img.loading = 'lazy';
+      img.decoding = 'async';
+      btn.appendChild(img);
+      btn.addEventListener('click', () => {
+        if (window.KBOOTH_MEMORIES) window.KBOOTH_MEMORIES.open();
+      });
+      const cap = document.createElement('figcaption');
+      const d = new Date(record.date);
+      const when = Number.isNaN(d.getTime()) ? '' : ` · ${d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}`;
+      cap.textContent = `${record.title || 'Our strip'}${when}`;
+      fig.append(btn, cap);
+      grid.appendChild(fig);
+    });
   }
 
   function initLandingReveal() {
@@ -3783,12 +3858,12 @@
 
   function sharedCreate() {
     if (window.KBOOTH_ASYNC) { window.KBOOTH_ASYNC.create(); return; }
-    createBooth();
+    withTemplates(createBooth);
   }
 
   function sharedJoin() {
     if (window.KBOOTH_ASYNC) { window.KBOOTH_ASYNC.join(); return; }
-    joinPartnerBooth();
+    withTemplates(joinPartnerBooth);
   }
 
   function joinPartnerBooth() {
@@ -3812,8 +3887,8 @@
       if (btn) btn.addEventListener('click', sharedJoin);
     });
     const studioLink = document.getElementById('asyncStudioLink');
-    if (studioLink) studioLink.addEventListener('click', createBooth);
-    if (el.landingExplore) el.landingExplore.addEventListener('click', () => openGalleryFrom('start'));
+    if (studioLink) studioLink.addEventListener('click', () => withTemplates(createBooth));
+    if (el.landingExplore) el.landingExplore.addEventListener('click', () => withTemplates(() => openGalleryFrom('start')));
 
     el.landingGallery.addEventListener('click', (event) => {
       const btn = event.target.closest('[data-template]');
@@ -3844,6 +3919,14 @@
     $$('.land-foot-links [data-legal]').forEach((btn) => {
       btn.addEventListener('click', () => openLegal(btn.dataset.legal));
     });
+    $$('.land-foot-links [data-whatsnew]').forEach((btn) => {
+      btn.addEventListener('click', openWhatsNew);
+    });
+    if (el.landingMemoriesMore) {
+      el.landingMemoriesMore.addEventListener('click', () => {
+        if (window.KBOOTH_MEMORIES) window.KBOOTH_MEMORIES.open();
+      });
+    }
     if (el.legalClose) el.legalClose.addEventListener('click', closeLegal);
     if (el.legalModal) {
       el.legalModal.addEventListener('click', (event) => {
@@ -3878,24 +3961,47 @@
     if (window.KBOOTH_APP) window.KBOOTH_APP.ready = true;
     window.dispatchEvent(new Event('kbooth:ready'));
 
-    try {
-      if (document.fonts && document.fonts.ready) await document.fonts.ready;
-    } catch { /* older browsers still draw with fallback fonts */ }
-
     state.device = detectDevice();
     refreshPermission().then(renderLdrDevices);
-    initLanding();
     renderFilterRow();
-    try {
-      renderLdrTeaser();
-    } catch (err) {
+    registerServiceWorker();
+
+    // Fonts and templates load in the background. A slow font never holds up
+    // the landing page, so the font wait has a short cap.
+    const fonts = document.fonts && document.fonts.ready
+      ? Promise.race([document.fonts.ready.catch(() => {}), new Promise((r) => setTimeout(r, 1200))])
+      : Promise.resolve();
+    const templates = loadLdr().catch((err) => {
       console.warn('K-BOOTH: LDR templates could not start.', err);
-    }
+      return null;
+    });
+    Promise.all([fonts, templates]).then(() => {
+      initLanding();
+      if (window.KBOOTH_LDR) {
+        try {
+          renderLdrTeaser();
+        } catch (err) {
+          console.warn('K-BOOTH: LDR templates could not start.', err);
+        }
+      }
+      refreshLandingStrips();
+    });
 
     if (!window.isSecureContext) {
       // Not fatal for the welcome screen, but explain before the camera opens.
       console.info('K-BOOTH: camera access needs HTTPS or localhost.');
     }
+  }
+
+  // Offline shell for the home-screen app. Optional: failures are ignored.
+  function registerServiceWorker() {
+    if (!('serviceWorker' in navigator)) return;
+    if (location.protocol !== 'https:' && location.hostname !== 'localhost') return;
+    const start = () => {
+      navigator.serviceWorker.register('sw.js', { scope: './' }).catch(() => { /* ignore */ });
+    };
+    if (document.readyState === 'complete') start();
+    else window.addEventListener('load', start, { once: true });
   }
 
   // Small bridge for the shared-booth module (screens, toasts, studio link).

@@ -124,6 +124,13 @@
     'Got it': '확인',
     'This note shows once for each update.': '이 안내는 업데이트마다 한 번만 보여요.',
     'Close update notes': '업데이트 안내 닫기',
+    "What's new": '새 소식',
+
+    /* landing: your recent strips */
+    'On this device': '이 기기에서',
+    'Your recent strips.': '최근에 만든 스트립.',
+    'Real strips you finished here. They stay private to this browser.': '이곳에서 완성한 진짜 스트립이에요. 이 브라우저에만 보관돼요.',
+    'See all memories': '모든 추억 보기',
 
     /* shared booth · create */
     'Shared booth · step 1 of 2': '함께 찍는 부스 · 1/2',
@@ -176,8 +183,18 @@
     'This link is the only key to the session. Keep it private.': '이 링크가 세션의 유일한 열쇠예요. 다른 사람에게 보여 주지 마세요.',
     'Your own link': '내 링크',
     'Copy my link': '내 링크 복사',
+    'Email my link': '내 링크 이메일로 보내기',
     'Open this link on another device to return to this booth. It does not need your browser history.':
       '다른 기기에서 이 링크를 열면 이 부스로 돌아올 수 있어요. 브라우저 기록이 없어도 괜찮아요.',
+    'Show QR code': 'QR 코드 보기',
+    'Hide QR code': 'QR 코드 숨기기',
+    'Scan this code with a phone camera to open the invitation.': '휴대폰 카메라로 이 코드를 찍으면 초대 링크가 열려요.',
+    'Send on WhatsApp': 'WhatsApp으로 보내기',
+    'Send on KakaoTalk': '카카오톡으로 보내기',
+    'Send by Messages': '문자로 보내기',
+    'Tell me when they finish': '파트너가 완성하면 알려 주세요',
+    'Alerts are on': '알림 켜짐',
+    'Alerts are off': '알림 꺼짐',
     '“Your memories are together! Your photobooth is ready.”': '“우리의 추억이 모였어요! 포토부스가 준비됐어요.”',
     'Open our strip →': '우리 스트립 열기 →',
 
@@ -293,6 +310,9 @@
     addButton();
   }
 
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, { once: true });
-  else start();
+  // Run after every other script on the page has filled its text in (for
+  // example updates.js), so the popup text is translated too. Deferred
+  // scripts still run before DOMContentLoaded, so this works for both cases.
+  if (document.readyState === 'complete') start();
+  else document.addEventListener('DOMContentLoaded', start, { once: true });
 })();

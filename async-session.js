@@ -40,6 +40,8 @@
     saving: false,
     cameraStarted: false,
     finalCanvas: null,
+    notify: false,
+    notified: null,
   };
 
   const el = {};
@@ -66,6 +68,18 @@
 
   function toast(message) {
     if (window.KBOOTH_APP && window.KBOOTH_APP.toast) window.KBOOTH_APP.toast(message);
+  }
+
+  function tr(text) {
+    return window.KBOOTH_TR ? window.KBOOTH_TR(text) : text;
+  }
+
+  // Templates load after the first paint. Wait for them before a screen that
+  // draws a template opens.
+  function whenTemplates() {
+    if (window.KBOOTH_LDR) return Promise.resolve(window.KBOOTH_LDR);
+    if (window.KBOOTH_LOAD_LDR) return window.KBOOTH_LOAD_LDR().catch(() => null);
+    return Promise.resolve(null);
   }
 
   function go(screen) {
@@ -760,6 +774,7 @@
   /* ------------------------------------------------------------------ */
 
   function openCreate() {
+    state.notified = null;
     showError(el.asyncCreateNote, '');
     const saved = readStore();
     if (el.asyncResumeCard) {
@@ -909,6 +924,22 @@
       el.asyncOwnLinkBox.hidden = !mine;
       if (el.asyncHostLink) el.asyncHostLink.value = mine;
     }
+    if (el.asyncQr) {
+      el.asyncQr.hidden = true;
+      el.asyncQr.textContent = '';
+    }
+    if (el.asyncQrToggle) {
+      el.asyncQrToggle.textContent = tr('Show QR code');
+      el.asyncQrToggle.setAttribute('aria-expanded', 'false');
+    }
+    if (el.asyncNotify) {
+      const canNotify = 'Notification' in window;
+      el.asyncNotify.hidden = !canNotify || current.status === 'COMPLETED' || current.status === 'EXPIRED';
+      if (canNotify && Notification.permission === 'granted') state.notify = true;
+      if (!el.asyncNotify.hidden) {
+        el.asyncNotify.textContent = state.notify ? tr('Alerts are on') : tr('Tell me when they finish');
+      }
+    }
     await paintStatus(current);
     if (el.asyncOwnerPhoto && current.p1Photo && el.asyncOwnerPhoto.dataset.path !== current.p1Photo) {
       try {
@@ -951,8 +982,50 @@
     if (view.status === 'EXPIRED' && el.asyncInviteError) {
       showError(el.asyncInviteError, 'This session expired before your partner added a photo. Start a new booth to make a strip.');
     }
+    if (done) notifyPartnerDone(view);
     // COMPLETED and EXPIRED are the last states: stop asking the server.
     if (done || view.status === 'EXPIRED') stopWatching();
+  }
+
+  /* Browser alert for the partner who is waiting on this page. It fires when
+     the other partner finishes while this tab is in the background. */
+  function notifyPartnerDone(view) {
+    if (!view || view.status !== 'COMPLETED') return;
+    const id = view.sessionId || state.session.id;
+    if (!id || state.notified === id) return;
+    state.notified = id;
+    if (!state.notify || !('Notification' in window) || Notification.permission !== 'granted') return;
+    if (!document.hidden) return; // the page already shows the result
+    try {
+      const names = [view.p1Name, view.p2Name].filter(Boolean).join(' & ');
+      const note = new Notification('Your K-BOOTH strip is ready ♡', {
+        body: `${names || 'Your partner'} finished the frame. Tap to open it.`,
+        tag: `kbooth-${id}`,
+      });
+      note.onclick = () => { window.focus(); note.close(); };
+    } catch { /* some browsers block page notifications */ }
+  }
+
+  async function enableNotify() {
+    if (!('Notification' in window)) {
+      toast('This browser cannot send alerts. Keep this page open to see when your partner finishes.');
+      return;
+    }
+    if (Notification.permission === 'denied') {
+      toast('Alerts are blocked in your browser settings. Keep this page open to see when your partner finishes.');
+      return;
+    }
+    let permission = Notification.permission;
+    if (permission === 'default') {
+      try { permission = await Notification.requestPermission(); } catch { permission = 'default'; }
+    }
+    if (permission === 'granted') {
+      state.notify = true;
+      if (el.asyncNotify) el.asyncNotify.textContent = tr('Alerts are on');
+      toast('We will alert you when your partner finishes. Keep this tab open.');
+    } else {
+      toast('Alerts are off. Keep this page open to see when your partner finishes.');
+    }
   }
 
   async function copyText(value, okMessage) {
@@ -1034,6 +1107,137 @@
     if (!hasInviteLink()) return;
     track('invite_nudged');
     location.href = `sms:?&body=${encodeURIComponent(nudgeText())}`;
+  }
+
+  /* KakaoTalk share. With a Kakao JavaScript key (config.js) it sends a rich
+     card. Without one it uses the phone share sheet, or copies the message. */
+  const KAKAO_KEY = (window.KBOOTH_KAKAO && window.KBOOTH_KAKAO.javascriptKey) || '';
+  let kakaoPromise = null;
+
+  function loadKakao() {
+    if (window.Kakao && window.Kakao.Share) return Promise.resolve(window.Kakao);
+    if (!kakaoPromise) {
+      kakaoPromise = new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        script.src = 'https://t1.kakaocdn.net/kakao_js_sdk/2.7.2/kakao.min.js';
+        script.crossOrigin = 'anonymous';
+        script.async = true;
+        script.onload = () => {
+          try {
+            if (!window.Kakao.isInitialized()) window.Kakao.init(KAKAO_KEY);
+            resolve(window.Kakao);
+          } catch (err) { reject(err); }
+        };
+        script.onerror = () => { kakaoPromise = null; script.remove(); reject(new Error('Kakao SDK failed')); };
+        document.head.appendChild(script);
+      });
+    }
+    return kakaoPromise;
+  }
+
+  function kakaoFallback(text, url) {
+    if (navigator.share) {
+      navigator.share({ title: 'Finish our K-BOOTH strip', text, url }).catch(() => {});
+      return;
+    }
+    copyText(text, 'Message copied. Paste it in KakaoTalk.');
+  }
+
+  function nudgeKakao() {
+    if (!hasInviteLink()) return;
+    const url = el.asyncInviteLink.value;
+    const text = nudgeText();
+    track('invite_nudged');
+    if (KAKAO_KEY) {
+      loadKakao().then((Kakao) => {
+        Kakao.Share.sendDefault({
+          objectType: 'text',
+          text,
+          link: { mobileWebUrl: url, webUrl: url },
+        });
+      }).catch(() => kakaoFallback(text, url));
+      return;
+    }
+    kakaoFallback(text, url);
+  }
+
+  /* QR code for the invitation link. The small library loads only on demand. */
+  let qrLibPromise = null;
+  function loadQrLib() {
+    if (window.qrcode) return Promise.resolve(window.qrcode);
+    if (!qrLibPromise) {
+      qrLibPromise = new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        script.src = 'qrcode.js?v=20261216';
+        script.async = true;
+        script.onload = () => (window.qrcode ? resolve(window.qrcode) : reject(new Error('QR missing')));
+        script.onerror = () => { qrLibPromise = null; script.remove(); reject(new Error('QR failed')); };
+        document.head.appendChild(script);
+      });
+    }
+    return qrLibPromise;
+  }
+
+  async function toggleQr() {
+    const box = el.asyncQr;
+    if (!box) return;
+    const open = box.hidden;
+    if (!open) {
+      box.hidden = true;
+      if (el.asyncQrToggle) {
+        el.asyncQrToggle.textContent = tr('Show QR code');
+        el.asyncQrToggle.setAttribute('aria-expanded', 'false');
+      }
+      return;
+    }
+    const url = el.asyncInviteLink ? el.asyncInviteLink.value : '';
+    if (!url) { toast('No invitation link on this device. Start a new booth.'); return; }
+    try {
+      const qr = await loadQrLib();
+      const code = qr(0, 'M');
+      code.addData(url);
+      code.make();
+      const svg = code.createSvgTag({ cellSize: 5, margin: 2, scalable: true });
+      box.textContent = '';
+      box.insertAdjacentHTML('afterbegin', svg);
+      const hint = document.createElement('p');
+      hint.className = 'hint';
+      hint.textContent = tr('Scan this code with a phone camera to open the invitation.');
+      box.appendChild(hint);
+      box.hidden = false;
+      if (el.asyncQrToggle) {
+        el.asyncQrToggle.textContent = tr('Hide QR code');
+        el.asyncQrToggle.setAttribute('aria-expanded', 'true');
+      }
+    } catch {
+      toast('The QR code could not load. Use Copy link instead.');
+    }
+  }
+
+  /* Send the host link to your own email, so the booth can be reopened on any
+     device. It opens your mail app with the link already in the message. */
+  function emailHostLink() {
+    const mine = el.asyncHostLink ? el.asyncHostLink.value : '';
+    if (!mine) { toast('No booth link on this device. Start a new booth.'); return; }
+    const join = el.asyncInviteLink ? el.asyncInviteLink.value : '';
+    const lines = [
+      'Keep this link private. Open my own link to return to my K-BOOTH booth:',
+      mine,
+      '',
+      'Invitation link for my partner:',
+      join || '(not available here)',
+      '',
+      `Booth ${state.session.id}`,
+    ];
+    const subject = `K-BOOTH · my booth link (${state.session.id})`;
+    location.href = `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(lines.join('\n'))}`;
+    track('host_link_emailed');
+  }
+
+  function joinExpiryText(iso) {
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return '';
+    return `Please add your photo before ${d.toLocaleDateString(undefined, { day: 'numeric', month: 'long' })}. After that this link and both photos are deleted.`;
   }
 
   /* Waiting time and expiry, so nobody wonders if the link still works. */
@@ -1169,6 +1373,7 @@
     if (el.asyncJoinTemplate && window.KBOOTH_LDR) {
       el.asyncJoinTemplate.textContent = window.KBOOTH_LDR.byId(view.templateId).name;
     }
+    if (el.asyncJoinExpiry) el.asyncJoinExpiry.textContent = joinExpiryText(view.expiresAt);
     if (el.asyncPartnerPhoto && view.p1Photo) {
       try {
         el.asyncPartnerPhoto.src = await signedUrl(view.p1Photo);
@@ -1514,7 +1719,8 @@
       'asyncJoinBack',
       'asyncFinalCanvas', 'asyncFinalNames', 'asyncFinalMeta', 'asyncDownload', 'asyncShareFinal',
       'asyncFinalStatus', 'asyncFinalError', 'asyncFinalHome',
-      'asyncNudge', 'asyncNudgeWa', 'asyncNudgeSms', 'asyncWaiting', 'asyncExpiry', 'asyncDelete',
+      'asyncNudge', 'asyncNudgeWa', 'asyncNudgeSms', 'asyncNudgeKakao', 'asyncNotify', 'asyncWaiting', 'asyncExpiry', 'asyncDelete',
+      'asyncQrToggle', 'asyncQr', 'asyncEmailHostLink', 'asyncJoinExpiry',
       'asyncPhotoFile', 'asyncUploadLabel',
       'asyncDownloadPack', 'asyncDownloadStory', 'asyncDownloadPrint', 'asyncDownloadSquare',
       'asyncShareSizes', 'asyncShareStory', 'asyncShareSquare',
@@ -1537,7 +1743,7 @@
     }
     if (el.asyncCreateStart) el.asyncCreateStart.addEventListener('click', startHostCamera);
     if (el.asyncCreateBack) el.asyncCreateBack.addEventListener('click', () => go('welcome'));
-    if (el.asyncResumeOpen) el.asyncResumeOpen.addEventListener('click', resume);
+    if (el.asyncResumeOpen) el.asyncResumeOpen.addEventListener('click', () => { whenTemplates().then(resume); });
 
     if (el.asyncShutter) el.asyncShutter.addEventListener('click', () => { if (!state.saving) takeShot(); });
     if (el.asyncSwitchCam) el.asyncSwitchCam.addEventListener('click', switchCamera);
@@ -1558,6 +1764,10 @@
     if (el.asyncNudge) el.asyncNudge.addEventListener('click', nudgePartner);
     if (el.asyncNudgeWa) el.asyncNudgeWa.addEventListener('click', nudgeWhatsApp);
     if (el.asyncNudgeSms) el.asyncNudgeSms.addEventListener('click', nudgeSms);
+    if (el.asyncNudgeKakao) el.asyncNudgeKakao.addEventListener('click', nudgeKakao);
+    if (el.asyncNotify) el.asyncNotify.addEventListener('click', enableNotify);
+    if (el.asyncQrToggle) el.asyncQrToggle.addEventListener('click', toggleQr);
+    if (el.asyncEmailHostLink) el.asyncEmailHostLink.addEventListener('click', emailHostLink);
     if (el.asyncDelete) el.asyncDelete.addEventListener('click', deleteBooth);
     if (el.asyncPhotoFile) {
       el.asyncPhotoFile.addEventListener('change', () => {
@@ -1608,10 +1818,10 @@
   }
 
   const API = {
-    create: () => { openCreate(); },
-    join: () => { openJoin('', ''); },
+    create: () => { whenTemplates().then(openCreate); },
+    join: () => { whenTemplates().then(() => openJoin('', '')); },
     track,
-    resume,
+    resume: () => { whenTemplates().then(resume); },
   };
 
   function boot() {
@@ -1621,7 +1831,7 @@
     bind();
     window.KBOOTH_ASYNC = API;
     track('landing_view');
-    openFromUrl()
+    whenTemplates().then(openFromUrl)
       .then((handled) => { if (!handled) detectGuestDevice(); })
       .catch((err) => showError(el.asyncGuestError, friendly(err)));
   }

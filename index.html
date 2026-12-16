@@ -27,7 +27,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:ital,wght@0,400;0,700;1,400&family=Jost:wght@300;400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="styles.css?v=20261216">
+<script>try{if(sessionStorage.getItem('k-booth-booted')==='1')document.documentElement.classList.add('boot-skip');}catch(e){}</script>
 </head>
 <body>
 <div class="boot" id="bootScreen" role="status" aria-live="polite" aria-label="Loading K-BOOTH">
@@ -229,6 +230,21 @@
           </div>
         </section>
 
+        <!-- YOUR RECENT STRIPS (shown only when this device has finished strips) -->
+        <section class="land-section" id="your-strips" aria-labelledby="stripsTitle" hidden>
+          <header class="land-head center reveal">
+            <p class="land-eyebrow">On this device</p>
+            <h2 id="stripsTitle">Your recent strips.</h2>
+            <p>Real strips you finished here. They stay private to this browser.</p>
+          </header>
+
+          <div class="land-strips" id="landingStrips"></div>
+
+          <div class="land-center reveal">
+            <button type="button" class="land-btn outline" id="landingMemoriesMore">See all memories</button>
+          </div>
+        </section>
+
         <!-- LDR FEATURE -->
         <section class="land-section land-feature" id="ldr-feature" aria-labelledby="featureTitle">
           <div class="land-feature-grid">
@@ -316,6 +332,7 @@
             <a href="#templates-preview">Templates</a>
             <a href="#how-it-works">How It Works</a>
             <a href="#about">About</a>
+            <button type="button" data-whatsnew>What's new</button>
             <button type="button" data-legal="privacy">Privacy Policy</button>
             <button type="button" data-legal="terms">Terms of Service</button>
           </nav>
@@ -457,12 +474,19 @@
           </div>
           <p class="hint" id="asyncInviteMeta">Template: Pink Romance</p>
 
+          <div class="async-qr-box">
+            <button type="button" class="text-link" id="asyncQrToggle" aria-expanded="false" aria-controls="asyncQr">Show QR code</button>
+            <div class="async-qr" id="asyncQr" hidden></div>
+          </div>
+
           <div class="async-nudge">
             <button type="button" class="primary wide" id="asyncNudge">Nudge my partner</button>
             <div class="nudge-links">
               <button type="button" class="text-link" id="asyncNudgeWa">Send on WhatsApp</button>
+              <button type="button" class="text-link" id="asyncNudgeKakao">Send on KakaoTalk</button>
               <button type="button" class="text-link" id="asyncNudgeSms">Send by Messages</button>
             </div>
+            <button type="button" class="secondary wide async-notify" id="asyncNotify" hidden>Tell me when they finish</button>
             <p class="hint async-wait" id="asyncWaiting" aria-live="polite"></p>
           </div>
 
@@ -481,6 +505,7 @@
             <input type="text" id="asyncHostLink" readonly>
             <div class="async-actions">
               <button type="button" class="secondary" id="asyncCopyHostLink">Copy my link</button>
+              <button type="button" class="secondary" id="asyncEmailHostLink">Email my link</button>
             </div>
             <p class="hint">Open this link on another device to return to this booth. It does not need your browser history.</p>
           </div>
@@ -516,6 +541,7 @@
             <button type="button" class="primary" id="asyncGuestStart">Turn on my camera →</button>
           </div>
           <p class="hint" id="asyncGuestDevice"></p>
+          <p class="hint async-expiry" id="asyncJoinExpiry"></p>
           <p class="async-error" id="asyncGuestError" role="alert" hidden></p>
         </div>
       </div>
@@ -1131,13 +1157,12 @@
   </div>
 </div>
 
-<script src="boot.js"></script>
-<script src="config.js"></script>
-<script src="ldr-templates.js"></script>
-<script src="lang.js"></script>
-<script src="updates.js"></script>
-<script src="app.js"></script>
-<script src="memories.js"></script>
-<script type="module" src="async-session.js"></script>
+<script defer src="boot.js?v=20261216"></script>
+<script defer src="config.js?v=20261216"></script>
+<script defer src="lang.js?v=20261216"></script>
+<script defer src="updates.js?v=20261216"></script>
+<script defer src="app.js?v=20261216"></script>
+<script defer src="memories.js?v=20261216"></script>
+<script type="module" src="async-session.js?v=20261216"></script>
 </body>
 </html>
