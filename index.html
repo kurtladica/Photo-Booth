@@ -30,6 +30,28 @@
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+<div class="boot" id="bootScreen" role="status" aria-live="polite" aria-label="Loading K-BOOTH">
+  <div class="boot-flash" aria-hidden="true"></div>
+  <span class="boot-heart h1" aria-hidden="true">♡</span>
+  <span class="boot-heart h2" aria-hidden="true">♡</span>
+  <span class="boot-heart h3" aria-hidden="true">♡</span>
+  <span class="boot-heart h4" aria-hidden="true">♡</span>
+  <span class="boot-spark s1" aria-hidden="true"></span>
+  <span class="boot-spark s2" aria-hidden="true"></span>
+  <span class="boot-spark s3" aria-hidden="true"></span>
+  <span class="boot-spark s4" aria-hidden="true"></span>
+  <span class="boot-spark s5" aria-hidden="true"></span>
+  <span class="boot-spark s6" aria-hidden="true"></span>
+  <div class="boot-inner">
+    <div class="boot-logo">K<span>·</span>BOOTH</div>
+    <p class="boot-tagline">Two places. One beautiful memory.</p>
+    <div class="boot-strip" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+    <p class="boot-msg">Preparing your little memories...</p>
+    <div class="boot-bar" aria-hidden="true"><i id="bootBar"></i></div>
+    <p class="boot-note">A little moment, just for the two of you ♡</p>
+  </div>
+</div>
+<noscript><style>.boot { display: none !important; }</style></noscript>
 <a class="skip-link" href="#main">Skip to content</a>
 <div class="app">
 
@@ -1067,39 +1089,14 @@
   <div class="modal-backdrop" data-close-whatsnew></div>
   <div class="modal-card whatsnew-card" role="dialog" aria-modal="true" aria-labelledby="whatsNewTitle">
     <button type="button" class="modal-close" id="whatsNewClose" aria-label="Close update notes">✕</button>
-    <div class="whatsnew-body">
-      <span class="whatsnew-kicker">Update · December 2026</span>
-      <h3 id="whatsNewTitle">What's new in K-BOOTH</h3>
-      <p class="whatsnew-lead">Six new things to help you finish your strip together.</p>
-      <ul class="whatsnew-list">
-        <li>
-          <span class="wn-icon" aria-hidden="true">🔔</span>
-          <div class="wn-copy"><b>Nudge your partner</b><span>Send a gentle reminder from the waiting screen. Works with WhatsApp, SMS or a copied link.</span></div>
-        </li>
-        <li>
-          <span class="wn-icon" aria-hidden="true">📁</span>
-          <div class="wn-copy"><b>No camera? Upload a photo</b><span>Choose a photo file from your phone instead of using the camera.</span></div>
-        </li>
-        <li>
-          <span class="wn-icon" aria-hidden="true">🔎</span>
-          <div class="wn-copy"><b>Search and save templates</b><span>Find a frame fast, and keep your favourites in one place.</span></div>
-        </li>
-        <li>
-          <span class="wn-icon" aria-hidden="true">💌</span>
-          <div class="wn-copy"><b>Your best strips, kept close</b><span>Finished strips are saved on your own device, so you can come back to them.</span></div>
-        </li>
-        <li>
-          <span class="wn-icon" aria-hidden="true">📐</span>
-          <div class="wn-copy"><b>Three sizes for your shared strip</b><span>Download it for a story, a 4×6 print or a square post.</span></div>
-        </li>
-        <li>
-          <span class="wn-icon" aria-hidden="true">🗑️</span>
-          <div class="wn-copy"><b>Delete any time</b><span>Remove your booth and both photos from the privacy page.</span></div>
-        </li>
-      </ul>
+    <div class="whatsnew-body" id="whatsNewBody">
+      <span class="whatsnew-kicker"></span>
+      <h3 id="whatsNewTitle"></h3>
+      <p class="whatsnew-lead"></p>
+      <ul class="whatsnew-list"></ul>
       <div class="whatsnew-foot">
         <button type="button" class="primary wide" id="whatsNewOk">Got it</button>
-        <p class="hint">This note shows once for each update.</p>
+        <p class="hint"></p>
       </div>
     </div>
   </div>
@@ -1134,9 +1131,11 @@
   </div>
 </div>
 
+<script src="boot.js"></script>
 <script src="config.js"></script>
 <script src="ldr-templates.js"></script>
 <script src="lang.js"></script>
+<script src="updates.js"></script>
 <script src="app.js"></script>
 <script src="memories.js"></script>
 <script type="module" src="async-session.js"></script>

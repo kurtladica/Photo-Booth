@@ -3733,9 +3733,16 @@
     if (landing.lastFocus && landing.lastFocus.focus) landing.lastFocus.focus();
   }
 
-  /* Update notes: one popup per release, on the first visit after it lands. */
+  /* Update notes: one popup per release, on the first visit after it lands.
+     All wording and the version number live in updates.js. */
   const WHATS_NEW_KEY = 'k-booth-whatsnew-seen';
-  const WHATS_NEW_VERSION = '2026-12';
+  const whatsNewData = window.KBOOTH_UPDATE || null;
+  const WHATS_NEW_VERSION = whatsNewData ? String(whatsNewData.version || '') : '';
+
+  function bootScreenDone() {
+    const boot = document.getElementById('bootScreen');
+    return !boot || boot.hidden;
+  }
 
   function openWhatsNew() {
     if (!el.whatsNew) return;
@@ -3754,15 +3761,19 @@
   }
 
   function maybeShowWhatsNew() {
-    if (!el.whatsNew) return;
+    if (!el.whatsNew || !WHATS_NEW_VERSION) return;
     let seen = null;
     try { seen = localStorage.getItem(WHATS_NEW_KEY); } catch { /* private mode */ }
     if (seen === WHATS_NEW_VERSION) return;
-    setTimeout(() => {
+
+    const reveal = () => setTimeout(() => {
       // A shared-booth link opens its own screen at once; do not cover it.
       if (state.screen !== 'welcome' || !el.whatsNew.hidden || document.body.style.overflow) return;
       openWhatsNew();
-    }, 900);
+    }, 500);
+
+    if (bootScreenDone()) setTimeout(reveal, 400);
+    else window.addEventListener('kbooth:bootdone', reveal, { once: true });
   }
 
   function createBooth() {
