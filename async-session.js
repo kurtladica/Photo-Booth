@@ -67,11 +67,20 @@
   }
 
   function toast(message) {
-    if (window.KBOOTH_APP && window.KBOOTH_APP.toast) window.KBOOTH_APP.toast(message);
+    if (window.KBOOTH_APP && window.KBOOTH_APP.toast) window.KBOOTH_APP.toast(tr(message));
   }
 
   function tr(text) {
     return window.KBOOTH_TR ? window.KBOOTH_TR(text) : text;
+  }
+
+  // Translate a sentence with {name} placeholders and fill the values in.
+  function trt(pattern, vars) {
+    let out = tr(pattern);
+    Object.keys(vars || {}).forEach((key) => {
+      out = out.split(`{${key}}`).join(String(vars[key]));
+    });
+    return out;
   }
 
   // Templates load after the first paint. Wait for them before a screen that
@@ -92,34 +101,34 @@
     if (!node) return;
     if (!message) { node.hidden = true; node.textContent = ''; return; }
     node.hidden = false;
-    node.textContent = message;
+    node.textContent = tr(message);
   }
 
   function friendly(err) {
     const raw = (err && (err.message || err.error_description || err.msg)) || '';
     if (/anonymous|anonymous_provider|Sign-in required/i.test(raw)) {
-      return 'Anonymous sign-in is off. Turn on Authentication → Sign In / Providers → Anonymous sign-ins in Supabase, then reload.';
+      return tr('Anonymous sign-in is off. Turn on Authentication → Sign In / Providers → Anonymous sign-ins in Supabase, then reload.');
     }
     if (/JWT|Invalid API key|apikey/i.test(raw)) {
-      return 'The Supabase URL or anon key in config.js is not correct.';
+      return tr('The Supabase URL or anon key in config.js is not correct.');
     }
     if (/row-level security|new row violates|policy/i.test(raw)) {
-      return 'The database refused this change. Check that supabase/schema.sql was run completely.';
+      return tr('The database refused this change. Check that supabase/schema.sql was run completely.');
     }
     if (/bucket not found|Bucket not found/i.test(raw)) {
-      return 'The photo bucket is missing. Run supabase/schema.sql in Supabase.';
+      return tr('The photo bucket is missing. Run supabase/schema.sql in Supabase.');
     }
     if (/Failed to fetch|NetworkError|Load failed/i.test(raw)) {
-      return 'No connection to the server. Check your internet and try again.';
+      return tr('No connection to the server. Check your internet and try again.');
     }
     if (/Too many new booths/i.test(raw)) {
-      return 'You made several booths in the last hour. Wait a little and try again.';
+      return tr('You made several booths in the last hour. Wait a little and try again.');
     }
-    if (/expired/i.test(raw)) return raw || 'This session has expired.';
+    if (/expired/i.test(raw)) return tr(raw) || tr('This session has expired.');
     if (/could not find the function|function .* does not exist/i.test(raw)) {
-      return 'This action is not switched on for this project yet. Run the latest supabase/schema.sql.';
+      return tr('This action is not switched on for this project yet. Run the latest supabase/schema.sql.');
     }
-    return raw || 'Something went wrong. Try again.';
+    return tr(raw) || tr('Something went wrong. Try again.');
   }
 
   function hasConfig() {
@@ -207,7 +216,7 @@
   }
 
   function configNote() {
-    return 'The shared booth needs its backend. Add the Supabase URL and anon key to config.js and run supabase/schema.sql. See SUPABASE-SETUP.md.';
+    return tr('The shared booth needs its backend. Add the Supabase URL and anon key to config.js and run supabase/schema.sql. See SUPABASE-SETUP.md.');
   }
 
   /* ------------------------------------------------------------------ */
@@ -309,15 +318,15 @@
       };
       xhr.onload = () => {
         if (xhr.status >= 200 && xhr.status < 300) { resolve(); return; }
-        let message = 'The upload failed.';
+        let message = tr('The upload failed.');
         try {
           const body = JSON.parse(xhr.responseText || '{}');
-          message = body.message || body.error || message;
+          message = tr(body.message || body.error || message);
         } catch { /* keep the generic message */ }
         reject(new Error(message));
       };
-      xhr.onerror = () => reject(new Error('No connection while uploading. Try again.'));
-      xhr.ontimeout = () => reject(new Error('The upload took too long. Try again.'));
+      xhr.onerror = () => reject(new Error(tr('No connection while uploading. Try again.')));
+      xhr.ontimeout = () => reject(new Error(tr('The upload took too long. Try again.')));
       xhr.send(blob);
     });
   }
@@ -335,7 +344,7 @@
       const img = new Image();
       img.crossOrigin = 'anonymous';
       img.onload = () => resolve(img);
-      img.onerror = () => reject(new Error('A saved photo could not be loaded.'));
+      img.onerror = () => reject(new Error(tr('A saved photo could not be loaded.')));
       img.src = url;
     });
   }
@@ -539,24 +548,24 @@
     if (el.asyncShutter) el.asyncShutter.disabled = false;
     if (el.asyncCamBadge) {
       const name = track && track.label ? track.label : (state.facing === 'environment' ? 'Back camera' : 'Front camera');
-      el.asyncCamBadge.textContent = name;
+      el.asyncCamBadge.textContent = tr(name);
     }
     await listCameras();
     if (el.asyncSwitchCam) {
       const canSwitch = mobile ? true : state.cameras.length > 1;
       el.asyncSwitchCam.disabled = !canSwitch;
-      el.asyncSwitchCam.querySelector('small').textContent = mobile ? 'Flip' : 'Switch';
+      el.asyncSwitchCam.querySelector('small').textContent = mobile ? tr('Flip') : tr('Switch');
     }
   }
 
   function cameraMessage(err) {
     const name = err && err.name;
     if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
-      return 'The camera is blocked. Allow camera access for this site in the address bar, then press “Try again”.';
+      return tr('The camera is blocked. Allow camera access for this site in the address bar, then press “Try again”.');
     }
-    if (name === 'NotFoundError' || name === 'DevicesNotFoundError') return 'No camera was found on this device.';
-    if (name === 'NotReadableError') return 'Another app is using the camera. Close it, then try again.';
-    return 'The camera could not start. Try again.';
+    if (name === 'NotFoundError' || name === 'DevicesNotFoundError') return tr('No camera was found on this device.');
+    if (name === 'NotReadableError') return tr('Another app is using the camera. Close it, then try again.');
+    return tr('The camera could not start. Try again.');
   }
 
   function stopCamera() {
@@ -593,7 +602,7 @@
       state.stream = stream;
       el.asyncVideo.srcObject = stream;
       await el.asyncVideo.play();
-      if (el.asyncCamBadge) el.asyncCamBadge.textContent = next.label || 'Camera';
+      if (el.asyncCamBadge) el.asyncCamBadge.textContent = tr(next.label || 'Camera');
     } catch {
       toast('The other camera could not start. The first one still works.');
     }
@@ -701,7 +710,7 @@
 
   function camError(message) {
     if (el.asyncCamError) el.asyncCamError.hidden = !message;
-    if (el.asyncCamErrorMsg) el.asyncCamErrorMsg.textContent = message || '';
+    if (el.asyncCamErrorMsg) el.asyncCamErrorMsg.textContent = tr(message || '');
     if (message) setCamLoading(false);
   }
 
@@ -709,7 +718,7 @@
     if (!el.asyncProgress) return;
     el.asyncProgress.hidden = false;
     el.asyncBar.style.width = `${Math.round(clamp01(ratio) * 100)}%`;
-    el.asyncProgressLabel.textContent = label;
+    el.asyncProgressLabel.textContent = tr(label);
   }
 
   function clamp01(v) {
@@ -781,7 +790,7 @@
       const resume = saved && saved.id && saved.role === 'host' && saved.token;
       el.asyncResumeCard.hidden = !resume;
       if (resume && el.asyncResumeText) {
-        el.asyncResumeText.textContent = `You have an open booth (${saved.id}). Open it to see the invitation link and status.`;
+        el.asyncResumeText.textContent = trt('You have an open booth ({id}). Open it to see the invitation link and status.', { id: saved.id });
       }
     }
     buildTemplateGrid();
@@ -797,18 +806,25 @@
     state.busy = true;
     showError(el.asyncCreateNote, '');
     el.asyncCreateStart.disabled = true;
-    el.asyncCreateStart.textContent = 'Making your booth…';
+    el.asyncCreateStart.textContent = tr('Making your booth…');
     try {
       const open = state.session;
+      const view = open.view || {};
+      // Reuse an open booth only when it is the same booth: same name and
+      // same template. A new name or template starts a new booth.
       const reuse = open.id && open.role === 'host' && open.token
-        && (!open.view || open.view.status === 'WAITING_FOR_PARTNER_1');
-      if (!reuse) await createSession(name);
-      state.session.view = { templateId: state.template, p1Name: name, status: 'WAITING_FOR_PARTNER_1' };
+        && view.status === 'WAITING_FOR_PARTNER_1'
+        && view.p1Name === name
+        && view.templateId === state.template;
+      if (!reuse) {
+        await createSession(name);
+        state.session.view = { templateId: state.template, p1Name: name, status: 'WAITING_FOR_PARTNER_1' };
+      }
       openCapture('host');
     } catch (err) {
       showError(el.asyncCreateNote, friendly(err));
       el.asyncCreateStart.disabled = false;
-      el.asyncCreateStart.textContent = 'Open my camera →';
+      el.asyncCreateStart.textContent = tr('Open my camera →');
     } finally {
       state.busy = false;
     }
@@ -820,16 +836,16 @@
 
   function openCapture(role) {
     const view = state.session.view || {};
-    if (el.asyncCaptureTitle) el.asyncCaptureTitle.textContent = 'Your photo';
+    if (el.asyncCaptureTitle) el.asyncCaptureTitle.textContent = tr('Your photo');
     if (el.asyncCaptureHint) {
       el.asyncCaptureHint.textContent = role === 'host'
-        ? 'This photo is saved for your partner to complete.'
-        : 'Your partner already saved theirs. Add yours to finish the strip.';
+        ? tr('This photo is saved for your partner to complete.')
+        : tr('Your partner already saved theirs. Add yours to finish the strip.');
     }
     if (el.asyncCaptureStep) {
       el.asyncCaptureStep.textContent = view.p1Name
-        ? `${view.p1Name} & you · shared booth`
-        : 'Shared booth';
+        ? trt('{name} & you · shared booth', { name: view.p1Name })
+        : tr('Shared booth');
     }
     state.pendingPath = null;
     state.uploadedPath = null;
@@ -855,16 +871,16 @@
       || `${state.session.id}/${role}/${randomHex(16)}.${blob.type === 'image/png' ? 'png' : 'jpg'}`;
     state.pendingPath = path;
     try {
-      setProgress(0.02, 'Uploading your photo…');
+      setProgress(0.02, tr('Uploading your photo…'));
       if (!state.uploadedPath) {
-        await uploadPhoto(blob, path, (ratio) => setProgress(ratio, `Uploading your photo… ${Math.round(ratio * 100)}%`));
+        await uploadPhoto(blob, path, (ratio) => setProgress(ratio, trt('Uploading your photo… {pct}%', { pct: Math.round(ratio * 100) })));
         state.uploadedPath = path;
       }
-      setProgress(0.97, 'Saving it to your session…');
+      setProgress(0.97, tr('Saving it to your session…'));
       const view = await attachPhoto(blob, path);
       state.pendingPath = null;
       state.uploadedPath = null;
-      setProgress(1, 'Saved.');
+      setProgress(1, tr('Saved.'));
       state.shotBlob = null;
       track(role === 'host' ? 'p1_saved' : 'p2_saved');
       if (state.shotUrl) URL.revokeObjectURL(state.shotUrl);
@@ -916,7 +932,10 @@
       showError(el.asyncInviteError, 'This device lost the invitation key. Start a new booth to get a new link.');
     }
     if (el.asyncInviteMeta && window.KBOOTH_LDR) {
-      el.asyncInviteMeta.textContent = `Template: ${window.KBOOTH_LDR.byId(current.templateId || state.template).name} · Session ${s.id}`;
+      el.asyncInviteMeta.textContent = trt('Template: {name} · Session {id}', {
+        name: window.KBOOTH_LDR.byId(current.templateId || state.template).name,
+        id: s.id,
+      });
     }
     if (el.asyncExpiry) el.asyncExpiry.textContent = expiryText(current.expiresAt);
     if (el.asyncOwnLinkBox) {
@@ -955,7 +974,6 @@
 
   async function paintStatus(view) {
     if (!view) return;
-    const tr = window.KBOOTH_TR || ((text) => text);
     const text = tr(STATUS_TEXT[view.status] || 'Waiting.');
     if (el.asyncStatus) {
       el.asyncStatus.textContent = text;
@@ -967,7 +985,7 @@
     if (el.asyncWaiting) {
       const open = view.status !== 'COMPLETED' && view.status !== 'EXPIRED';
       el.asyncWaiting.textContent = open && view.createdAt
-        ? `Waiting since ${whenText(view.createdAt)} · ${sinceText(view.createdAt)}.`
+        ? trt('Waiting since {when} · {since}.', { when: whenText(view.createdAt), since: sinceText(view.createdAt) })
         : '';
     }
     const done = view.status === 'COMPLETED';
@@ -998,8 +1016,8 @@
     if (!document.hidden) return; // the page already shows the result
     try {
       const names = [view.p1Name, view.p2Name].filter(Boolean).join(' & ');
-      const note = new Notification('Your K-BOOTH strip is ready ♡', {
-        body: `${names || 'Your partner'} finished the frame. Tap to open it.`,
+      const note = new Notification(tr('Your K-BOOTH strip is ready ♡'), {
+        body: trt('{name} finished the frame. Tap to open it.', { name: names || tr('Your partner') }),
         tag: `kbooth-${id}`,
       });
       note.onclick = () => { window.focus(); note.close(); };
@@ -1057,8 +1075,8 @@
   async function shareLink() {
     const value = el.asyncInviteLink.value;
     if (!value) { toast('No invitation link on this device. Start a new booth.'); return; }
-    const title = 'Complete our K-BOOTH strip';
-    const text = 'I saved my photo. Add yours and our photobooth is ready ♡';
+    const title = tr('Complete our K-BOOTH strip');
+    const text = tr('I saved my photo. Add yours and our photobooth is ready ♡');
     if (navigator.share) {
       try {
         await navigator.share({ title, text, url: value });
@@ -1073,7 +1091,7 @@
   /* A ready message for the partner, so the link is not left unopened. */
   function nudgeText() {
     const url = el.asyncInviteLink ? el.asyncInviteLink.value : '';
-    return `I saved my photo for our K-BOOTH strip ♡ Add yours to finish it: ${url}`;
+    return trt('I saved my photo for our K-BOOTH strip ♡ Add yours to finish it: {url}', { url });
   }
 
   function hasInviteLink() {
@@ -1088,7 +1106,7 @@
     track('invite_nudged');
     if (navigator.share) {
       try {
-        await navigator.share({ title: 'Finish our K-BOOTH strip', text: nudgeText(), url });
+        await navigator.share({ title: tr('Finish our K-BOOTH strip'), text: nudgeText(), url });
         return;
       } catch (err) {
         if (err && err.name === 'AbortError') return;
@@ -1137,7 +1155,7 @@
 
   function kakaoFallback(text, url) {
     if (navigator.share) {
-      navigator.share({ title: 'Finish our K-BOOTH strip', text, url }).catch(() => {});
+      navigator.share({ title: tr('Finish our K-BOOTH strip'), text, url }).catch(() => {});
       return;
     }
     copyText(text, 'Message copied. Paste it in KakaoTalk.');
@@ -1221,31 +1239,36 @@
     if (!mine) { toast('No booth link on this device. Start a new booth.'); return; }
     const join = el.asyncInviteLink ? el.asyncInviteLink.value : '';
     const lines = [
-      'Keep this link private. Open my own link to return to my K-BOOTH booth:',
+      tr('Keep this link private. Open my own link to return to my K-BOOTH booth:'),
       mine,
       '',
-      'Invitation link for my partner:',
-      join || '(not available here)',
+      tr('Invitation link for my partner:'),
+      join || tr('(not available here)'),
       '',
-      `Booth ${state.session.id}`,
+      trt('Booth {id}', { id: state.session.id }),
     ];
-    const subject = `K-BOOTH · my booth link (${state.session.id})`;
+    const subject = trt('K-BOOTH · my booth link ({id})', { id: state.session.id });
     location.href = `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(lines.join('\n'))}`;
     track('host_link_emailed');
+  }
+
+  function dateLocale() {
+    return document.documentElement.lang || undefined;
   }
 
   function joinExpiryText(iso) {
     const d = new Date(iso);
     if (Number.isNaN(d.getTime())) return '';
-    return `Please add your photo before ${d.toLocaleDateString(undefined, { day: 'numeric', month: 'long' })}. After that this link and both photos are deleted.`;
+    const date = d.toLocaleDateString(dateLocale(), { day: 'numeric', month: 'long' });
+    return trt('Please add your photo before {date}. After that this link and both photos are deleted.', { date });
   }
 
   /* Waiting time and expiry, so nobody wonders if the link still works. */
   function whenText(iso) {
     const d = new Date(iso);
     if (Number.isNaN(d.getTime())) return '';
-    const day = d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
-    const time = d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+    const day = d.toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short' });
+    const time = d.toLocaleTimeString(dateLocale(), { hour: '2-digit', minute: '2-digit' });
     return `${day}, ${time}`;
   }
 
@@ -1253,24 +1276,25 @@
     const started = new Date(iso).getTime();
     if (!started) return '';
     const mins = Math.max(0, Math.round((Date.now() - started) / 60000));
-    if (mins < 1) return 'just now';
-    if (mins < 60) return `${mins} min ago`;
+    if (mins < 1) return tr('just now');
+    if (mins < 60) return trt('{n} min ago', { n: mins });
     const hours = Math.round(mins / 60);
-    if (hours < 24) return `${hours} h ago`;
-    return `${Math.round(hours / 24)} d ago`;
+    if (hours < 24) return trt('{n} h ago', { n: hours });
+    return trt('{n} d ago', { n: Math.round(hours / 24) });
   }
 
   function expiryText(iso) {
     const d = new Date(iso);
     if (Number.isNaN(d.getTime())) return '';
-    return `This booth and both photos are deleted on ${d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}.`;
+    const date = d.toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short', year: 'numeric' });
+    return trt('This booth and both photos are deleted on {date}.', { date });
   }
 
   /* Delete both photos and the session now, not in 14 days. */
   async function deleteBooth() {
     const s = state.session;
     if (!s.id || !s.token) return;
-    if (!window.confirm('Delete this booth and both photos now? This cannot be undone.')) return;
+    if (!window.confirm(tr('Delete this booth and both photos now? This cannot be undone.'))) return;
     showError(el.asyncInviteError, '');
     if (el.asyncDelete) el.asyncDelete.disabled = true;
     try {
@@ -1308,7 +1332,7 @@
       const cam = navigator.mediaDevices && navigator.mediaDevices.getUserMedia
         ? 'camera ready'
         : 'no camera';
-      el.asyncGuestDevice.textContent = `${deviceLabel()} · ${cam}`;
+      el.asyncGuestDevice.textContent = trt('{device} · {cam}', { device: deviceLabel(), cam: tr(cam) });
     }
   }
 
@@ -1319,7 +1343,7 @@
     if (!id) {
       if (el.asyncJoinContent) el.asyncJoinContent.hidden = true;
       if (el.asyncPasteCard) el.asyncPasteCard.hidden = false;
-      if (el.asyncJoinTitle) el.asyncJoinTitle.textContent = 'Open an invitation';
+      if (el.asyncJoinTitle) el.asyncJoinTitle.textContent = tr('Open an invitation');
       go('async-join');
       return;
     }
@@ -1358,7 +1382,7 @@
       return;
     }
     if (view.status === 'EXPIRED') {
-      if (el.asyncJoinTitle) el.asyncJoinTitle.textContent = 'This session expired';
+      if (el.asyncJoinTitle) el.asyncJoinTitle.textContent = tr('This session expired');
       if (el.asyncGuestStart) el.asyncGuestStart.disabled = true;
       showError(el.asyncGuestError, 'This invitation is too old. Ask your partner to start a new booth.');
     } else if (el.asyncGuestStart) {
@@ -1366,8 +1390,8 @@
     }
     if (el.asyncWelcome) {
       el.asyncWelcome.textContent = view.p1Name
-        ? `${view.p1Name} already saved a photo. Add yours to complete the frame.`
-        : 'Add your photo to complete the frame.';
+        ? trt('{name} already saved a photo. Add yours to complete the frame.', { name: view.p1Name })
+        : tr('Add your photo to complete the frame.');
     }
     if (el.asyncPartnerName) el.asyncPartnerName.textContent = view.p1Name || '';
     if (el.asyncJoinTemplate && window.KBOOTH_LDR) {
@@ -1403,17 +1427,17 @@
     if (state.busy) return;
     state.busy = true;
     el.asyncGuestStart.disabled = true;
-    el.asyncGuestStart.textContent = 'Saving your name…';
+    el.asyncGuestStart.textContent = tr('Saving your name…');
     try {
       const view = await joinSession(name);
       state.session.view = view;
       el.asyncGuestStart.disabled = false;
-      el.asyncGuestStart.textContent = 'Turn on my camera →';
+      el.asyncGuestStart.textContent = tr('Turn on my camera →');
       openCapture('guest');
     } catch (err) {
       showError(el.asyncGuestError, friendly(err));
       el.asyncGuestStart.disabled = false;
-      el.asyncGuestStart.textContent = 'Turn on my camera →';
+      el.asyncGuestStart.textContent = tr('Turn on my camera →');
     } finally {
       state.busy = false;
     }
@@ -1437,7 +1461,11 @@
     }
     if (el.asyncFinalMeta) {
       const tpl = window.KBOOTH_LDR ? window.KBOOTH_LDR.byId(s.templateId) : null;
-      el.asyncFinalMeta.textContent = `${tpl ? tpl.name : 'Shared template'} · session ${s.sessionId} · saved ${dateText(s.completedAt || s.createdAt)}`;
+      el.asyncFinalMeta.textContent = trt('{name} · session {id} · saved {date}', {
+        name: tpl ? tpl.name : tr('Shared template'),
+        id: s.sessionId,
+        date: dateText(s.completedAt || s.createdAt),
+      });
     }
     go('async-final');
     if (!s.p1Photo || !s.p2Photo) {
@@ -1531,7 +1559,7 @@
     const file = new File([blob], `k-booth-${s.sessionId}.png`, { type: 'image/png' });
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
       try {
-        await navigator.share({ files: [file], title: 'Our K-BOOTH strip', text: 'One frame, two places ♡' });
+        await navigator.share({ files: [file], title: tr('Our K-BOOTH strip'), text: tr('One frame, two places ♡') });
         return;
       } catch (err) {
         if (err && err.name === 'AbortError') return;
@@ -1652,7 +1680,7 @@
     const file = new File([blob], finalFileName(format), { type: 'image/png' });
     if (canShareFiles(file)) {
       try {
-        await navigator.share({ files: [file], title: 'Our K-BOOTH strip', text: 'One frame, two places ♡' });
+        await navigator.share({ files: [file], title: tr('Our K-BOOTH strip'), text: tr('One frame, two places ♡') });
         return;
       } catch (err) {
         if (err && err.name === 'AbortError') return;

@@ -5,7 +5,7 @@
  * the network. A new release only needs a bump of VERSION (and the asset
  * version in index.html) to replace the old cache.
  */
-const VERSION = '2026-12-16';
+const VERSION = '2026-12-16b';
 const CACHE = `k-booth-${VERSION}`;
 
 const SHELL = [
@@ -14,8 +14,8 @@ const SHELL = [
   '/styles.css?v=20261216',
   '/boot.js?v=20261216',
   '/config.js?v=20261216',
-  '/lang.js?v=20261216',
-  '/updates.js?v=20261216',
+  '/lang.js?v=20261216b',
+  '/updates.js?v=20261216b',
   '/app.js?v=20261216',
   '/memories.js?v=20261216',
   '/async-session.js?v=20261216',
@@ -99,7 +99,8 @@ self.addEventListener('fetch', (event) => {
       }
       return res;
     } catch {
-      const fallback = await cache.match(url.pathname);
+      // Saved files are keyed with their ?v= query, so match on the path only.
+      const fallback = await cache.match(url.pathname, { ignoreSearch: true });
       if (fallback) return fallback;
       return new Response('', { status: 504, statusText: 'Offline' });
     }

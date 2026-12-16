@@ -536,7 +536,7 @@
       'layoutGrid', 'shotsSeg', 'countdownSeg',
       'video', 'cameraStage', 'cameraLoading', 'cameraError', 'camErrTitle', 'camErrMsg', 'camErrList',
       'retryCamera', 'countdown', 'countdownNum', 'countdownLabel', 'flash', 'cameraBadge',
-      'shotProgress', 'shutterBtn', 'switchCam', 'mirrorBtn', 'stopCapture', 'cancelCamera',
+      'shotProgress', 'shutterBtn', 'switchCam', 'mirrorBtn', 'stopCapture', 'cancelCamera', 'soloPhotoFile',
       'cameraTitle', 'cameraHint', 'cameraPickerWrap', 'cameraSelect',
       'testVideo', 'testStage', 'testLoading', 'testError', 'testErrTitle', 'testErrMsg', 'testErrList',
       'testRetry', 'testBadge', 'testOrient', 'testSwitch', 'testSwitchLabel', 'testMirror',
@@ -2998,6 +2998,56 @@
     return photo;
   }
 
+  // A photo file replaces the camera in the solo booth too: blocked camera,
+  // no webcam, or a better picture from the phone.
+  async function addSoloFiles(fileList) {
+    const files = Array.from(fileList || []).filter((f) => (f.type || '').startsWith('image/'));
+    if (!files.length) {
+      toast('Choose an image file (JPG or PNG).');
+      return;
+    }
+    if (ldr.capture) {
+      const who = ldr.capture.who;
+      const need = ldrNeeds(who);
+      let got = 0;
+      for (const file of files) {
+        if (ldr.photos[who].length >= need) break;
+        try {
+          ldr.photos[who].push(await fileToPhoto(file));
+          got += 1;
+        } catch (err) {
+          toast(err.message || 'That image could not be added.');
+        }
+      }
+      if (!got) return;
+      stopCamera();
+      ldr.capture = null;
+      renderLdrPartners();
+      setScreen('ldr');
+      return;
+    }
+    const retake = state.retakeIndex;
+    const need = retake === null ? Math.max(1, state.shots - state.photos.length) : 1;
+    let added = 0;
+    for (const file of files) {
+      if (added >= need) break;
+      try {
+        const photo = await fileToPhoto(file);
+        if (retake !== null) state.photos[retake] = photo;
+        else state.photos.push(photo);
+        added += 1;
+      } catch (err) {
+        toast(err.message || 'That image could not be added.');
+      }
+    }
+    if (!added) return;
+    stopCamera();
+    state.retakeIndex = null;
+    state.capturedAt = new Date();
+    renderPreview();
+    setScreen('preview');
+  }
+
   async function addPartnerFiles(who, fileList) {
     const files = Array.from(fileList || []).filter((f) => f.type.startsWith('image/'));
     if (!files.length) {
@@ -3137,6 +3187,23 @@
     scheduleLdrPreview();
   }
 
+  // Keep the one-device LDR strip in "Our memories" like the shared booth.
+  function saveLdrMemory() {
+    if (!window.KBOOTH_MEMORIES || !ldrAllReady()) return;
+    try {
+      const tpl = ldrTemplate();
+      const width = tpl.designW >= 800 ? 1800 : 1500;
+      const canvas = LDR.render(tpl.id, width, ldrData());
+      const names = [ldr.names.A, ldr.names.B].map((n) => (n || '').trim()).filter(Boolean);
+      window.KBOOTH_MEMORIES.add({
+        key: `ldr-studio-${window.KBOOTH_MEMORIES.signature(canvas)}`,
+        title: names.join(' & ') || 'Our strip',
+        kind: 'shared',
+        canvas,
+      });
+    } catch { /* memories are optional */ }
+  }
+
   function enterLdrEdit() {
     if (!ldrAllReady()) {
       toast('Add photos for both partners first.');
@@ -3151,9 +3218,11 @@
     if (decorRow) decorRow.hidden = ldrTemplate().decor === false;
     setScreen('ldr-edit');
     paintLdrPreview();
+    saveLdrMemory();
   }
 
   async function ldrShare() {
+    saveLdrMemory();
     const tpl = ldrTemplate();
     const width = tpl.designW >= 800 ? 1800 : 1500;
     const canvas = LDR.render(tpl.id, width, ldrData());
@@ -3176,6 +3245,7 @@
   }
 
   function printLdr() {
+    saveLdrMemory();
     const tpl = ldrTemplate();
     const width = tpl.designW >= 800 ? 1800 : 1500;
     const canvas = LDR.render(tpl.id, width, ldrData());
@@ -3337,6 +3407,7 @@
     });
 
     el.downloadLdr.addEventListener('click', () => {
+      saveLdrMemory();
       const tpl = ldrTemplate();
       const width = tpl.designW >= 800 ? 1800 : 1500;
       const canvas = LDR.render(tpl.id, width, ldrData());
@@ -3443,6 +3514,13 @@
       }
       setScreen(state.cameraOrigin === 'preview' ? 'preview' : 'setup');
     });
+    if (el.soloPhotoFile) {
+      el.soloPhotoFile.addEventListener('change', (event) => {
+        const files = Array.from(event.target.files || []);
+        event.target.value = '';
+        addSoloFiles(files);
+      });
+    }
     el.retryCamera.addEventListener('click', () => {
       el.cameraError.hidden = true;
       openCamera();

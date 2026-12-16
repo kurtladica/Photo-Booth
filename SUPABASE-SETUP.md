@@ -56,7 +56,7 @@ select jobid, status, return_message, start_time
 ```
 
 When a booth is more than one day past `expires_at`, the Edge Function
-`booth-purge` deletes both photos and then the row. The job `booth-purge`
+`booth-purge` deletes both photos, its usage events and then the row. The job `booth-purge`
 calls it every hour at minute 42 through `pg_net`.
 
 To deploy the function again from this folder:

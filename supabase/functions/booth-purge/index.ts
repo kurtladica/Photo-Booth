@@ -1,7 +1,8 @@
 // K-BOOTH · remove old sessions and their photos.
 // Called once an hour by pg_cron (job "booth-purge").
 // A session is removed when expires_at is more than GRACE_HOURS in the past.
-// Both photos of that session are removed from the private bucket first.
+// Both photos of that session are removed from the private bucket first,
+// then its usage events and the session row.
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
@@ -53,6 +54,8 @@ Deno.serve(async (req) => {
         if (rmError) throw new Error(rmError.message);
         photos += paths.length;
       }
+      const { error: eventError } = await db.from('booth_events').delete().eq('session_id', row.id);
+      if (eventError) throw new Error(eventError.message);
       const { error: delError } = await db.from('booth_sessions').delete().eq('id', row.id);
       if (delError) throw new Error(delError.message);
       sessions += 1;

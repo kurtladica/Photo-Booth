@@ -117,10 +117,17 @@ create policy booth_session_read on public.booth_sessions
 
 create or replace function public.booth_view(p_id text)
 returns jsonb
-language sql
+language plpgsql
 security definer
 set search_path = public, extensions, pg_temp
 as $$
+declare
+  v_view jsonb;
+begin
+  -- Only the two people who proved a token for this booth can read it.
+  if not public.booth_is_viewer(p_id) then
+    raise exception 'This session does not belong to you.';
+  end if;
   select jsonb_build_object(
     'sessionId',   id,
     'templateId',  template_id,
@@ -136,8 +143,11 @@ as $$
     'completedAt', completed_at,
     'expiresAt',   expires_at
   )
-  from public.booth_sessions
-  where id = p_id;
+    into v_view
+    from public.booth_sessions
+   where id = p_id;
+  return v_view;
+end;
 $$;
 
 /* ------------------------------------------------------------------ */
@@ -311,6 +321,12 @@ begin
   select * into s from public.booth_sessions where id = p_id for update;
   if not found then raise exception 'Session not found.'; end if;
 
+  -- A valid token holder becomes a viewer here too, so booth_view can return
+  -- the current state even if this device skipped booth_open.
+  insert into public.session_viewers (session_id, user_id, role)
+  values (p_id, auth.uid(), v_role)
+  on conflict (session_id, user_id) do update set role = excluded.role;
+
   if s.status = 'COMPLETED' then
     return public.booth_view(p_id);
   end if;
@@ -382,8 +398,7 @@ grant execute on function public.booth_create(text, text) to authenticated;
 grant execute on function public.booth_open(text, text) to authenticated;
 grant execute on function public.booth_join(text, text, text) to authenticated;
 grant execute on function public.booth_attach(text, text, text, text, integer, text) to authenticated;
-grant execute on function public.booth_view(text) to authenticated;
-revoke all on function public.booth_view(text) from anon;
+revoke all on function public.booth_view(text) from public, anon, authenticated;
 revoke all on function public.booth_token_role(text, text) from anon, authenticated;
 grant execute on function public.booth_is_viewer(text) to authenticated;
 grant execute on function public.booth_can_upload(text, text) to authenticated;
@@ -523,14 +538,15 @@ grant execute on function public.booth_delete(text, text) to anon, authenticated
 
 grant select, insert, update, delete on public.booth_sessions to service_role;
 grant select, insert, update, delete on public.session_viewers to service_role;
-grant select, insert on public.booth_events to service_role;
+grant select, insert, delete on public.booth_events to service_role;
 grant usage, select on all sequences in schema public to service_role;
 
 /* ------------------------------------------------------------------ */
 /* Hourly cleanup of old booths and their photos                      */
 /* ------------------------------------------------------------------ */
 /* The Edge Function supabase/functions/booth-purge/index.ts deletes a
- * booth and both photos when expires_at is more than 24 hours in the past.
+ * booth, both photos and its usage events when expires_at is more than 24
+ * hours in the past.
  * Schedule it once per project (needs pg_cron and pg_net). Replace the
  * anon key and the project ref if you start a new project:
  *
