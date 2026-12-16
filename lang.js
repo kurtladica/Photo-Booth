@@ -100,27 +100,24 @@
     'Made for cameras and soft light · no account needed': '카메라와 부드러운 빛을 위해 · 가입 없이 이용',
 
     /* update notes popup */
-    'Update · December 2026': '업데이트 · 2026년 12월',
+    'Update · 16 December 2026': '업데이트 · 2026년 12월 16일',
     "What's new in K-BOOTH": 'K-BOOTH 새 소식',
-    'Six new things to help you finish your strip together.': '두 사람이 함께 스트립을 완성하는 데 도움이 될 여섯 가지 새 기능이에요.',
-    'Nudge your partner': '파트너에게 알림 보내기',
-    'Send a gentle reminder from the waiting screen. Works with WhatsApp, SMS or a copied link.':
-      '대기 화면에서 부드럽게 알려 주세요. WhatsApp, 문자, 링크 복사로 보낼 수 있어요.',
-    'No camera? Upload a photo': '카메라가 없나요? 사진 올리기',
-    'Choose a photo file from your phone instead of using the camera.':
-      '카메라 대신 휴대폰에 있는 사진 파일을 골라 주세요.',
-    'Search and save templates': '템플릿 검색과 즐겨찾기',
-    'Find a frame fast, and keep your favourites in one place.':
-      '프레임을 빠르게 찾고, 즐겨찾기는 한곳에 모아 두세요.',
-    'Your best strips, kept close': '가장 좋은 스트립은 가까이에',
-    'Finished strips are saved on your own device, so you can come back to them.':
-      '완성된 스트립은 내 기기에 저장돼 언제든 다시 볼 수 있어요.',
-    'Three sizes for your shared strip': '함께 만든 스트립, 세 가지 크기',
-    'Download it for a story, a 4×6 print or a square post.':
-      '스토리, 4×6 인화, 정사각형 게시물로 내려받으세요.',
-    'Delete any time': '언제든 삭제',
-    'Remove your booth and both photos from the privacy page.':
-      '개인정보 처리방침 화면에서 부스와 두 사람의 사진을 지울 수 있어요.',
+    'Five new things to make your booth faster and easier to share.': '더 빠르고 쉽게 나눌 수 있는 다섯 가지 새 기능이에요.',
+    'Opens without a signal': '신호 없이도 열려요',
+    'K-BOOTH now loads from your device, so the page still opens when the network drops.':
+      'K-BOOTH가 이제 기기에 저장되어, 네트워크가 끊겨도 페이지가 열려요.',
+    'Invite with a QR code': 'QR 코드로 초대하기',
+    'Show a QR code on the waiting screen. Your partner scans it with a phone camera to open your invitation.':
+      '대기 화면에서 QR 코드를 보여 주세요. 파트너가 휴대폰 카메라로 스캔하면 초대가 열려요.',
+    'Share on KakaoTalk': '카카오톡으로 공유하기',
+    'Send your invitation link through KakaoTalk, right from the waiting screen.':
+      '대기 화면에서 바로 카카오톡으로 초대 링크를 보내세요.',
+    'Know when your partner finishes': '파트너가 완성하면 알려 드려요',
+    'Turn on browser alerts and get a notice when your partner adds their photo.':
+      '브라우저 알림을 켜 두면 파트너가 사진을 더할 때 알려 드려요.',
+    'Your recent strips on the home page': '홈 화면에서 최근 스트립 보기',
+    'See the strips you finished on this device, right on the landing page.':
+      '이 기기에서 완성한 스트립을 첫 화면에서 바로 볼 수 있어요.',
     'Got it': '확인',
     'This note shows once for each update.': '이 안내는 업데이트마다 한 번만 보여요.',
     'Close update notes': '업데이트 안내 닫기',

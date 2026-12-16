@@ -8,40 +8,35 @@
   'use strict';
 
   window.KBOOTH_UPDATE = {
-    version: '2026-12',
-    kicker: 'Update · December 2026',
+    version: '2026-12-16',
+    kicker: 'Update · 16 December 2026',
     title: "What's new in K-BOOTH",
-    lead: 'Six new things to help you finish your strip together.',
+    lead: 'Five new things to make your booth faster and easier to share.',
     items: [
       {
+        icon: '📶',
+        title: 'Opens without a signal',
+        text: 'K-BOOTH now loads from your device, so the page still opens when the network drops.',
+      },
+      {
+        icon: '📱',
+        title: 'Invite with a QR code',
+        text: 'Show a QR code on the waiting screen. Your partner scans it with a phone camera to open your invitation.',
+      },
+      {
+        icon: '💬',
+        title: 'Share on KakaoTalk',
+        text: 'Send your invitation link through KakaoTalk, right from the waiting screen.',
+      },
+      {
         icon: '🔔',
-        title: 'Nudge your partner',
-        text: 'Send a gentle reminder from the waiting screen. Works with WhatsApp, SMS or a copied link.',
+        title: 'Know when your partner finishes',
+        text: 'Turn on browser alerts and get a notice when your partner adds their photo.',
       },
       {
-        icon: '📁',
-        title: 'No camera? Upload a photo',
-        text: 'Choose a photo file from your phone instead of using the camera.',
-      },
-      {
-        icon: '🔎',
-        title: 'Search and save templates',
-        text: 'Find a frame fast, and keep your favourites in one place.',
-      },
-      {
-        icon: '💌',
-        title: 'Your best strips, kept close',
-        text: 'Finished strips are saved on your own device, so you can come back to them.',
-      },
-      {
-        icon: '📐',
-        title: 'Three sizes for your shared strip',
-        text: 'Download it for a story, a 4×6 print or a square post.',
-      },
-      {
-        icon: '🗑️',
-        title: 'Delete any time',
-        text: 'Remove your booth and both photos from the privacy page.',
+        icon: '🖼️',
+        title: 'Your recent strips on the home page',
+        text: 'See the strips you finished on this device, right on the landing page.',
       },
     ],
     button: 'Got it',
