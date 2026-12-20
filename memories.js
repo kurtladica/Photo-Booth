@@ -16,6 +16,18 @@
   let shownUrls = [];
   const el = {};
 
+  function tr(text) {
+    return window.KBOOTH_TR ? window.KBOOTH_TR(text) : text;
+  }
+
+  function trt(pattern, vars) {
+    let out = tr(pattern);
+    Object.keys(vars || {}).forEach((key) => {
+      out = out.split(`{${key}}`).join(String(vars[key]));
+    });
+    return out;
+  }
+
   function openDb() {
     if (dbPromise) return dbPromise;
     dbPromise = new Promise((resolve) => {
@@ -135,7 +147,7 @@
   function shortDate(iso) {
     const d = new Date(iso);
     if (Number.isNaN(d.getTime())) return '';
-    return d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+    return d.toLocaleDateString(document.documentElement.lang || undefined, { day: 'numeric', month: 'short', year: 'numeric' });
   }
 
   async function render() {
@@ -153,15 +165,15 @@
       const url = URL.createObjectURL(record.blob);
       shownUrls.push(url);
       img.src = url;
-      img.alt = `${record.title} from ${shortDate(record.date)}`;
+      img.alt = trt('{title} from {date}', { title: record.title || tr('Our strip'), date: shortDate(record.date) });
       img.decoding = 'async';
 
       const meta = document.createElement('figcaption');
       meta.className = 'memory-meta';
       const name = document.createElement('b');
-      name.textContent = record.title || 'Our strip';
+      name.textContent = record.title || tr('Our strip');
       const when = document.createElement('span');
-      when.textContent = `${shortDate(record.date)} · ${record.kind === 'shared' ? 'shared booth' : 'solo booth'}`;
+      when.textContent = `${shortDate(record.date)} · ${record.kind === 'shared' ? tr('shared booth') : tr('solo booth')}`;
       meta.appendChild(name);
       meta.appendChild(when);
 
@@ -170,14 +182,14 @@
       const save = document.createElement('button');
       save.type = 'button';
       save.className = 'secondary';
-      save.textContent = 'Save';
+      save.textContent = tr('Save');
       save.addEventListener('click', () => download(record));
       const del = document.createElement('button');
       del.type = 'button';
       del.className = 'ghost';
-      del.textContent = 'Delete';
+      del.textContent = tr('Delete');
       del.addEventListener('click', () => {
-        if (!window.confirm('Remove this strip from this device?')) return;
+        if (!window.confirm(tr('Remove this strip from this device?'))) return;
         remove(record.key);
       });
       actions.appendChild(save);

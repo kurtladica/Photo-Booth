@@ -2498,7 +2498,7 @@
 
   /* ================= LDR STUDIO ================= */
   const LDR_KEY = 'k-booth-ldr-v1';
-  const ASSET_V = '20261216';
+  const ASSET_V = '20261218c';
 
   // The template file is big and is not needed for the first paint. Load it
   // after the landing screen is up, or as soon as a template is needed.
@@ -2526,7 +2526,7 @@
   const LDR = {
     get TEMPLATES() { return window.KBOOTH_LDR ? window.KBOOTH_LDR.TEMPLATES : []; },
     get CATEGORIES() { return window.KBOOTH_LDR ? window.KBOOTH_LDR.CATEGORIES : ['All']; },
-    byId(id) { return window.KBOOTH_LDR ? window.KBOOTH_LDR.byId(id) : { id, name: '', category: '', designW: 800 }; },
+    byId(id) { return window.KBOOTH_LDR ? window.KBOOTH_LDR.byId(id) : { id, name: '', category: '', designW: 800, shots: { A: 1, B: 1 } }; },
     render(id, width, data) { return window.KBOOTH_LDR.render(id, width, data); },
   };
 
@@ -2580,7 +2580,10 @@
   }
 
   function ldrTemplate() { return LDR.byId(ldr.template); }
-  function ldrNeeds(who) { return ldrTemplate().shots[who] || 1; }
+  function ldrNeeds(who) {
+    const tpl = ldrTemplate();
+    return (tpl.shots && tpl.shots[who]) || 1;
+  }
   function ldrReady(who) { return ldr.photos[who].length >= ldrNeeds(who); }
   function ldrAllReady() { return ldrReady('A') && ldrReady('B'); }
 
@@ -3810,16 +3813,19 @@
     section.hidden = false;
     grid.textContent = '';
     items.slice(0, 4).forEach((record) => {
+      const tr = window.KBOOTH_TR || ((text) => text);
+      const trt = (pattern, vars) => Object.keys(vars || {}).reduce((out, key) => out.split(`{${key}}`).join(String(vars[key])), tr(pattern));
+      const title = record.title || tr('Our strip');
       const fig = document.createElement('figure');
       fig.className = 'land-strip';
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.setAttribute('aria-label', `Open ${record.title || 'Our strip'} in your memories`);
+      btn.setAttribute('aria-label', trt('Open {title} in your memories', { title }));
       const url = URL.createObjectURL(record.blob);
       landingStripUrls.push(url);
       const img = document.createElement('img');
       img.src = url;
-      img.alt = `Finished K-BOOTH strip: ${record.title || 'Our strip'}`;
+      img.alt = trt('Finished K-BOOTH strip: {title}', { title });
       img.loading = 'lazy';
       img.decoding = 'async';
       btn.appendChild(img);
@@ -3828,8 +3834,8 @@
       });
       const cap = document.createElement('figcaption');
       const d = new Date(record.date);
-      const when = Number.isNaN(d.getTime()) ? '' : ` · ${d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}`;
-      cap.textContent = `${record.title || 'Our strip'}${when}`;
+      const when = Number.isNaN(d.getTime()) ? '' : ` · ${d.toLocaleDateString(document.documentElement.lang || undefined, { day: 'numeric', month: 'short' })}`;
+      cap.textContent = `${title}${when}`;
       fig.append(btn, cap);
       grid.appendChild(fig);
     });
@@ -3859,6 +3865,9 @@
     el.landNav.classList.toggle('is-open', open);
     el.landBurger.setAttribute('aria-expanded', String(open));
     el.landBurger.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
+    // Keep the page behind the open phone menu still.
+    const phone = !window.matchMedia || window.matchMedia('(max-width: 860px)').matches;
+    document.documentElement.classList.toggle('land-menu-open', Boolean(open && phone));
   }
 
   function openLegal(kind) {
@@ -3954,8 +3963,6 @@
 
   function initLanding() {
     if (!el.landingGallery) return;
-    buildLandingGallery();
-    paintLandingArt().catch(() => { /* previews are decorative */ });
     initLandingReveal();
 
     [el.landingCreate, el.landingCreate2].forEach((btn) => {
@@ -4044,8 +4051,9 @@
     renderFilterRow();
     registerServiceWorker();
 
-    // Fonts and templates load in the background. A slow font never holds up
-    // the landing page, so the font wait has a short cap.
+    // Wire the landing controls now, so the buttons work while the fonts and
+    // the template file load in the background. The previews fill in later.
+    initLanding();
     const fonts = document.fonts && document.fonts.ready
       ? Promise.race([document.fonts.ready.catch(() => {}), new Promise((r) => setTimeout(r, 1200))])
       : Promise.resolve();
@@ -4054,7 +4062,8 @@
       return null;
     });
     Promise.all([fonts, templates]).then(() => {
-      initLanding();
+      buildLandingGallery();
+      paintLandingArt().catch(() => { /* previews are decorative */ });
       if (window.KBOOTH_LDR) {
         try {
           renderLdrTeaser();

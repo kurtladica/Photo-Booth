@@ -5,22 +5,22 @@
  * the network. A new release only needs a bump of VERSION (and the asset
  * version in index.html) to replace the old cache.
  */
-const VERSION = '2026-12-16b';
+const VERSION = '2026-12-18c';
 const CACHE = `k-booth-${VERSION}`;
 
+// Big optional files (ldr-templates.js, qrcode.js) are not in this list. The
+// app asks for them only when a screen needs them, and they are cached then.
 const SHELL = [
   '/',
   '/index.html',
-  '/styles.css?v=20261216',
-  '/boot.js?v=20261216',
-  '/config.js?v=20261216',
-  '/lang.js?v=20261216b',
-  '/updates.js?v=20261216b',
-  '/app.js?v=20261216',
-  '/memories.js?v=20261216',
-  '/async-session.js?v=20261216',
-  '/ldr-templates.js?v=20261216',
-  '/qrcode.js?v=20261216',
+  '/styles.css?v=20261218c',
+  '/boot.js?v=20261218c',
+  '/config.js?v=20261218c',
+  '/lang.js?v=20261218c',
+  '/updates.js?v=20261218c',
+  '/app.js?v=20261218c',
+  '/memories.js?v=20261218c',
+  '/async-session.js?v=20261218c',
   '/site.webmanifest',
   '/assets/icons/favicon.ico',
   '/assets/icons/favicon-32.png',

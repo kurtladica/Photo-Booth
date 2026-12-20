@@ -7,6 +7,8 @@
 (() => {
   'use strict';
 
+  installErrorLogging();
+
   const boot = document.getElementById('bootScreen');
   if (!boot) return;
 
@@ -104,5 +106,52 @@
   if (window.KBOOTH_APP && window.KBOOTH_APP.ready) {
     appReady = true;
     check();
+  }
+
+  /* Report a few unexpected script errors so problems after a release can be
+   * found. Only the error text, the file name and the page path are sent:
+   * no names, photos or links. Rate limited here and on the server. */
+  function installErrorLogging() {
+    if (window.KBOOTH_ERROR_LOG) return;
+    window.KBOOTH_ERROR_LOG = true;
+    let sent = 0;
+    const seen = new Set();
+
+    async function send(message, source, line) {
+      const text = String(message || 'Unknown error').slice(0, 300);
+      const file = String(source || '').slice(0, 180);
+      const key = text + '|' + file;
+      if (sent >= 5 || seen.has(key)) return;
+      seen.add(key);
+      sent += 1;
+      try {
+        const cfg = window.KBOOTH_SUPABASE || {};
+        if (!cfg.url || !cfg.anonKey) return;
+        const mod = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm');
+        const client = mod.createClient(cfg.url, cfg.anonKey, {
+          auth: { persistSession: true, autoRefreshToken: true },
+        });
+        const { data } = await client.auth.getSession();
+        if (!data || !data.session) {
+          const anon = await client.auth.signInAnonymously();
+          if (anon.error) return;
+        }
+        const cleanLine = Number.isFinite(line) ? Math.trunc(line) : null;
+        await client.rpc('booth_log_error', {
+          p_page: location.pathname, p_message: text, p_source: file, p_line: cleanLine,
+        });
+      } catch { /* offline or blocked: never bother the visitor */ }
+    }
+
+    window.addEventListener('error', (event) => {
+      if (!event || !event.message) return;
+      if (/^Script error\.?$/.test(event.message)) return;
+      send(event.message, event.filename, event.lineno);
+    });
+    window.addEventListener('unhandledrejection', (event) => {
+      const reason = event ? event.reason : null;
+      const message = (reason && (reason.message || String(reason))) || 'Unhandled rejection';
+      send(message, '', null);
+    });
   }
 })();

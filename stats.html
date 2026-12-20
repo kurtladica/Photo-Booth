@@ -24,6 +24,12 @@
     border-radius: 999px; padding: 7px 16px; font: inherit; font-size: 0.82rem; cursor: pointer;
   }
   button[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: #fff; }
+  .key-form { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 20px; }
+  .key-form label { font-size: 0.82rem; color: var(--muted); }
+  .key-form input {
+    border: 1px solid var(--rose); border-radius: 999px; padding: 7px 14px;
+    font: inherit; font-size: 0.85rem; color: var(--ink); background: #fff; min-width: 210px;
+  }
   .row {
     display: grid; grid-template-columns: 1fr auto; gap: 12px;
     padding: 12px 16px; border-bottom: 1px solid #f0e2e6; background: #fff;
@@ -41,9 +47,15 @@
 <main>
   <h1>K-BOOTH funnel</h1>
   <p class="lede">Counts of steps, with no names, photos or session links.</p>
-  <div class="bar">
+  <form class="key-form" id="keyForm" hidden>
+    <label for="passKey">Stats passphrase</label>
+    <input id="passKey" type="password" autocomplete="current-password" required>
+    <button type="submit">Show stats</button>
+  </form>
+  <div class="bar" id="bar" hidden>
     <button type="button" id="days7" aria-pressed="false">Last 7 days</button>
     <button type="button" id="days30" aria-pressed="true">Last 30 days</button>
+    <button type="button" id="forget">Lock</button>
     <span id="status" style="color:var(--muted);font-size:.78rem"></span>
   </div>
   <div id="rows"></div>
@@ -53,11 +65,13 @@
 <script src="config.js"></script>
 <script type="module">
   const CFG = window.KBOOTH_SUPABASE || {};
+  const KEY_STORE = 'k-booth-stats-key';
   const STEPS = [
     ['landing_view', 'Landing page opened'],
     ['booth_created', 'Shared booth made'],
     ['invite_copied', 'Invitation link copied'],
     ['invite_nudged', 'Partner nudged'],
+    ['host_link_emailed', 'Own link sent by email'],
     ['link_opened', 'Partner opened the link'],
     ['photo_uploaded', 'Photo added from a file'],
     ['p1_saved', 'First photo saved'],
@@ -65,22 +79,58 @@
     ['strip_downloaded', 'Strip downloaded or shared'],
   ];
   let days = 30;
+  let passKey = '';
+  let client = null;
   const rows = document.getElementById('rows');
   const status = document.getElementById('status');
   const note = document.getElementById('note');
+  const keyForm = document.getElementById('keyForm');
+  const passInput = document.getElementById('passKey');
+  const bar = document.getElementById('bar');
 
   function show(text) { status.textContent = text || ''; }
   function btn(id, on) { document.getElementById(id).setAttribute('aria-pressed', String(on)); }
+  function saveKey(value) {
+    passKey = value || '';
+    try {
+      if (passKey) sessionStorage.setItem(KEY_STORE, passKey);
+      else sessionStorage.removeItem(KEY_STORE);
+    } catch { /* private mode: keep it in memory only */ }
+  }
+  function askKey(message) {
+    saveKey('');
+    rows.innerHTML = '';
+    note.hidden = true;
+    bar.hidden = true;
+    keyForm.hidden = false;
+    show(message || '');
+    passInput.focus();
+  }
+  function lock() {
+    saveKey('');
+    askKey('');
+  }
 
   async function load() {
+    if (!passKey) { askKey(''); return; }
     rows.innerHTML = '';
     note.hidden = true;
     show('Loading…');
     try {
-      const mod = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm');
-      const client = mod.createClient(CFG.url, CFG.anonKey);
-      const { data, error } = await client.rpc('booth_funnel', { p_days: days });
-      if (error) throw error;
+      if (!client) {
+        const mod = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm');
+        client = mod.createClient(CFG.url, CFG.anonKey);
+      }
+      const { data, error } = await client.rpc('booth_funnel', { p_days: days, p_key: passKey });
+      if (error) {
+        if (/not allowed/i.test(error.message || '')) {
+          askKey('Wrong passphrase. Try again.');
+          return;
+        }
+        throw error;
+      }
+      keyForm.hidden = true;
+      bar.hidden = false;
       const counts = new Map((data || []).map((r) => [r.name, Number(r.events) || 0]));
       const first = counts.get('landing_view') || 0;
       STEPS.forEach(([key, label]) => {
@@ -88,7 +138,15 @@
         const share = first ? Math.round((count / first) * 100) : 0;
         const row = document.createElement('div');
         row.className = 'row';
-        row.innerHTML = `<div><b>${label}</b><small>${first ? share + '% of landing visits' : key}</small></div><span>${count}</span>`;
+        const left = document.createElement('div');
+        const title = document.createElement('b');
+        title.textContent = label;
+        const sub = document.createElement('small');
+        sub.textContent = first ? share + '% of landing visits' : key;
+        left.append(title, sub);
+        const value = document.createElement('span');
+        value.textContent = String(count);
+        row.append(left, value);
         rows.appendChild(row);
       });
       const extra = (data || []).filter((r) => !STEPS.some(([k]) => k === r.name));
@@ -98,15 +156,28 @@
       }
       show(first ? `${first} landing visits` : 'No events yet');
     } catch (err) {
+      bar.hidden = false;
       show('');
       note.hidden = false;
-      note.textContent = 'The funnel is not switched on yet. Run the latest supabase/schema.sql in Supabase. (' + (err && err.message ? err.message : err) + ')';
+      note.textContent = 'The stats could not load. Check that supabase/schema.sql was run in Supabase. (' + (err && err.message ? err.message : err) + ')';
     }
   }
 
+  keyForm.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const value = passInput.value.trim();
+    if (!value) return;
+    saveKey(value);
+    passInput.value = '';
+    load();
+  });
+  document.getElementById('forget').addEventListener('click', lock);
   document.getElementById('days7').addEventListener('click', () => { days = 7; btn('days7', true); btn('days30', false); load(); });
   document.getElementById('days30').addEventListener('click', () => { days = 30; btn('days7', false); btn('days30', true); load(); });
-  load();
+
+  try { passKey = sessionStorage.getItem(KEY_STORE) || ''; } catch { passKey = ''; }
+  if (passKey) load();
+  else askKey('');
 </script>
 </body>
 </html>

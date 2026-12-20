@@ -114,6 +114,9 @@ drop policy if exists booth_session_read on public.booth_sessions;
 create policy booth_session_read on public.booth_sessions
   for select to authenticated
   using (public.booth_is_viewer(id));
+-- The policy decides which rows; signed-in visitors also need the table
+-- privilege, or the read and the Realtime subscription are refused.
+grant select on public.booth_sessions to authenticated;
 
 create or replace function public.booth_view(p_id text)
 returns jsonb
@@ -391,16 +394,24 @@ begin
 end;
 $$;
 
-revoke all on function public.booth_expire() from public;
-grant execute on function public.booth_expire() to anon, authenticated;
+-- Helper functions are for the database policies and the functions above.
+-- Revoke from PUBLIC too: by default PostgreSQL lets every role call a new
+-- function, and revoking only from anon/authenticated leaves PUBLIC in place.
+revoke all on function public.booth_expire() from public, anon, authenticated;
 
+revoke all on function public.booth_create(text, text) from public, anon;
 grant execute on function public.booth_create(text, text) to authenticated;
+revoke all on function public.booth_open(text, text) from public, anon;
 grant execute on function public.booth_open(text, text) to authenticated;
+revoke all on function public.booth_join(text, text, text) from public, anon;
 grant execute on function public.booth_join(text, text, text) to authenticated;
+revoke all on function public.booth_attach(text, text, text, text, integer, text) from public, anon;
 grant execute on function public.booth_attach(text, text, text, text, integer, text) to authenticated;
 revoke all on function public.booth_view(text) from public, anon, authenticated;
-revoke all on function public.booth_token_role(text, text) from anon, authenticated;
+revoke all on function public.booth_token_role(text, text) from public, anon, authenticated;
+revoke all on function public.booth_is_viewer(text) from public, anon;
 grant execute on function public.booth_is_viewer(text) to authenticated;
+revoke all on function public.booth_can_upload(text, text) from public, anon;
 grant execute on function public.booth_can_upload(text, text) to authenticated;
 
 /* ------------------------------------------------------------------ */
@@ -490,24 +501,103 @@ create policy booth_event_insert on public.booth_events
 grant insert on public.booth_events to authenticated;
 grant usage, select on sequence public.booth_events_id_seq to authenticated;
 
+-- The stats passphrase hash lives here. The table has RLS on and no
+-- policies, so only the SECURITY DEFINER function below can read it.
+create table if not exists public.booth_secrets (
+  id          text primary key,
+  secret_hash text not null
+);
+alter table public.booth_secrets enable row level security;
+revoke all on public.booth_secrets from public, anon, authenticated;
+
 -- Funnel counts for the small private dashboard (stats.html).
 -- Only totals leave the database: no photo, name or session id.
-create or replace function public.booth_funnel(p_days integer default 30)
+-- A passphrase is required. Set or change it with:
+--   insert into public.booth_secrets (id, secret_hash)
+--   values ('funnel', encode(digest('YOUR-PASSPHRASE', 'sha256'), 'hex'))
+--   on conflict (id) do update set secret_hash = excluded.secret_hash;
+drop function if exists public.booth_funnel(integer);
+create or replace function public.booth_funnel(p_days integer default 30, p_key text default null)
 returns table (name text, events bigint)
-language sql
+language plpgsql
 security definer
 stable
-set search_path = public, pg_temp
+set search_path = public, extensions, pg_temp
 as $$
-  select e.name, count(*) as events
-    from public.booth_events e
-   where e.created_at > now() - make_interval(days => greatest(1, least(365, coalesce(p_days, 30))))
-   group by e.name
-   order by count(*) desc;
+declare
+  v_hash text;
+begin
+  select s.secret_hash into v_hash from public.booth_secrets s where s.id = 'funnel';
+  if v_hash is null or p_key is null
+     or encode(digest(p_key, 'sha256'), 'hex') <> v_hash then
+    raise exception 'Stats access is not allowed.';
+  end if;
+  return query
+    select e.name, count(*) as events
+      from public.booth_events e
+     where e.created_at > now() - make_interval(days => greatest(1, least(365, coalesce(p_days, 30))))
+     group by e.name
+     order by count(*) desc;
+end;
 $$;
 
-revoke all on function public.booth_funnel(integer) from public;
-grant execute on function public.booth_funnel(integer) to anon, authenticated;
+revoke all on function public.booth_funnel(integer, text) from public, anon, authenticated;
+grant execute on function public.booth_funnel(integer, text) to anon, authenticated;
+
+/* ------------------------------------------------------------------ */
+/* Error notes (no photos, names or links)                            */
+/* ------------------------------------------------------------------ */
+
+-- A small log of unexpected script errors, so problems after a release can
+-- be found. The browser sends only the error text, the file and the page path.
+create table if not exists public.booth_errors (
+  id         bigserial primary key,
+  created_at timestamptz not null default now(),
+  page       text check (page is null or char_length(page) <= 40),
+  message    text not null check (char_length(message) between 1 and 500),
+  source     text check (source is null or char_length(source) <= 200),
+  line       integer,
+  user_id    uuid
+);
+create index if not exists booth_errors_created_idx on public.booth_errors (created_at desc);
+alter table public.booth_errors enable row level security;
+revoke all on public.booth_errors from public, anon, authenticated;
+
+create or replace function public.booth_log_error(
+  p_page text,
+  p_message text,
+  p_source text default null,
+  p_line integer default null
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_count integer;
+begin
+  -- Only signed-in visitors can send a note, at most 20 per hour each.
+  if v_uid is null then return false; end if;
+  select count(*) into v_count
+    from public.booth_errors
+   where user_id = v_uid and created_at > now() - interval '1 hour';
+  if v_count >= 20 then return false; end if;
+  insert into public.booth_errors (page, message, source, line, user_id)
+  values (
+    left(coalesce(p_page, ''), 40),
+    left(coalesce(nullif(btrim(p_message), ''), 'Unknown error'), 500),
+    left(coalesce(p_source, ''), 200),
+    case when p_line between 0 and 100000000 then p_line else null end,
+    v_uid
+  );
+  return true;
+end;
+$$;
+
+revoke all on function public.booth_log_error(text, text, text, integer) from public, anon, authenticated;
+grant execute on function public.booth_log_error(text, text, text, integer) to authenticated;
 
 -- Delete a booth and both photo rows now, for either partner.
 create or replace function public.booth_delete(p_id text, p_token text)
@@ -539,6 +629,8 @@ grant execute on function public.booth_delete(text, text) to anon, authenticated
 grant select, insert, update, delete on public.booth_sessions to service_role;
 grant select, insert, update, delete on public.session_viewers to service_role;
 grant select, insert, delete on public.booth_events to service_role;
+grant select on public.booth_secrets to service_role;
+grant select on public.booth_errors to service_role;
 grant usage, select on all sequences in schema public to service_role;
 
 /* ------------------------------------------------------------------ */

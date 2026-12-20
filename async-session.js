@@ -22,6 +22,29 @@
     EXPIRED: 'This session has expired.',
   };
 
+  // Messages written for people. Anything else is an internal database or
+  // network error and is replaced with a plain next step.
+  const KNOWN_MESSAGES = new Set([
+    'This session does not belong to you.',
+    'Choose a template first.',
+    'Add your name first.',
+    'This invitation link is not valid.',
+    'This booth is not ready yet. Ask your partner to save their photo first.',
+    'This session has expired.',
+    'Only JPEG, PNG or WebP photos are accepted.',
+    'The photo must be between 1 KB and 8 MB.',
+    'The photo path is not valid for this session.',
+    'Session not found.',
+    'Your photo is already saved. Use the invitation link to share it.',
+    'Your photo is already saved.',
+    'This link does not belong to the booth.',
+    'Could not make a session id. Try again.',
+    'The upload failed.',
+    'No connection while uploading. Try again.',
+    'The upload took too long. Try again.',
+    'A saved photo could not be loaded.',
+  ]);
+
   const state = {
     supabase: null,
     booted: false,
@@ -128,7 +151,12 @@
     if (/could not find the function|function .* does not exist/i.test(raw)) {
       return tr('This action is not switched on for this project yet. Run the latest supabase/schema.sql.');
     }
-    return tr(raw) || tr('Something went wrong. Try again.');
+    // A message already translated by another helper, or a sentence written
+    // for people, is shown as it is. Raw database text gets a plain message.
+    const translated = tr(raw);
+    if (translated !== raw) return translated;
+    if (KNOWN_MESSAGES.has(raw)) return tr(raw);
+    return tr('Something went wrong. Try again.');
   }
 
   function hasConfig() {
@@ -1186,7 +1214,7 @@
     if (!qrLibPromise) {
       qrLibPromise = new Promise((resolve, reject) => {
         const script = document.createElement('script');
-        script.src = 'qrcode.js?v=20261216';
+        script.src = 'qrcode.js?v=20261218c';
         script.async = true;
         script.onload = () => (window.qrcode ? resolve(window.qrcode) : reject(new Error('QR missing')));
         script.onerror = () => { qrLibPromise = null; script.remove(); reject(new Error('QR failed')); };
@@ -1719,6 +1747,8 @@
     const token = hash.get('k') || params.get('k') || '';
     const joinToken = hash.get('j') || '';
     if (!id) return false;
+    // The 175 KB template file is only needed when an invitation is opened.
+    await whenTemplates();
     if (joinToken) state.session.joinToken = joinToken;
     await openJoin(id, token);
     return true;
@@ -1859,7 +1889,9 @@
     bind();
     window.KBOOTH_ASYNC = API;
     track('landing_view');
-    whenTemplates().then(openFromUrl)
+    // Do not load the template file here: app.js loads it after the landing
+    // page is visible, and an invitation link loads it in openFromUrl().
+    openFromUrl()
       .then((handled) => { if (!handled) detectGuestDevice(); })
       .catch((err) => showError(el.asyncGuestError, friendly(err)));
   }

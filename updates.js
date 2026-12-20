@@ -8,35 +8,35 @@
   'use strict';
 
   window.KBOOTH_UPDATE = {
-    version: '2026-12-16',
-    kicker: 'Update · 16 December 2026',
+    version: '2026-12-18',
+    kicker: 'Update · 18 December 2026',
     title: "What's new in K-BOOTH",
-    lead: 'Five new things to make your booth faster and easier to share.',
+    lead: 'Five improvements for a faster, safer booth.',
     items: [
       {
-        icon: '📶',
-        title: 'Opens without a signal',
-        text: 'K-BOOTH now loads from your device, so the page still opens when the network drops.',
+        icon: '⚡',
+        title: 'Faster first load',
+        text: 'Large unused icons are gone from the site, and the big template file waits until the landing page is ready.',
       },
       {
-        icon: '📱',
-        title: 'Invite with a QR code',
-        text: 'Show a QR code on the waiting screen. Your partner scans it with a phone camera to open your invitation.',
+        icon: '🇰🇷',
+        title: 'Korean memory cards',
+        text: 'Your saved memory cards, buttons and dates now follow the Korean switch.',
+      },
+      {
+        icon: '🛡️',
+        title: 'Tighter shared booth access',
+        text: 'Database functions are now locked down, so only the actions each partner needs are open.',
       },
       {
         icon: '💬',
-        title: 'Share on KakaoTalk',
-        text: 'Send your invitation link through KakaoTalk, right from the waiting screen.',
+        title: 'Clearer error messages',
+        text: 'When something fails, you now get a plain next step instead of a technical database message.',
       },
       {
-        icon: '🔔',
-        title: 'Know when your partner finishes',
-        text: 'Turn on browser alerts and get a notice when your partner adds their photo.',
-      },
-      {
-        icon: '🖼️',
-        title: 'Your recent strips on the home page',
-        text: 'See the strips you finished on this device, right on the landing page.',
+        icon: '🔒',
+        title: 'Private counts page',
+        text: 'The funnel page now asks for a passphrase before it shows any visitor counts.',
       },
     ],
     button: 'Got it',

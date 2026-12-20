@@ -1,1 +1,5 @@
 /freebuff-sites-build/
+
+# Local test screenshots (not part of the site)
+/screenshot-*.png
+/shot-*.png

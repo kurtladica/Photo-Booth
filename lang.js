@@ -122,6 +122,49 @@
     'This note shows once for each update.': '이 안내는 업데이트마다 한 번만 보여요.',
     'Close update notes': '업데이트 안내 닫기',
     "What's new": '새 소식',
+    'Update · 18 December 2026': '업데이트 · 2026년 12월 18일',
+    'Five improvements for a faster, safer booth.': '더 빠르고 안전해진 부스를 위한 다섯 가지 개선이에요.',
+    'Faster first load': '더 빠른 첫 화면',
+    'Large unused icons are gone from the site, and the big template file waits until the landing page is ready.':
+      '쓰지 않는 큰 아이콘을 사이트에서 뺐고, 큰 템플릿 파일은 첫 화면이 뜬 뒤에 불러와요.',
+    'Korean memory cards': '한국어 추억 카드',
+    'Your saved memory cards, buttons and dates now follow the Korean switch.':
+      '저장한 추억 카드와 버튼, 날짜가 이제 한국어 설정을 따라요.',
+    'Tighter shared booth access': '더 안전해진 함께 찍는 부스',
+    'Database functions are now locked down, so only the actions each partner needs are open.':
+      '데이터베이스 함수를 더 잠갔어요. 이제 각 파트너에게 필요한 기능만 열려 있어요.',
+    'Clearer error messages': '더 분명한 오류 안내',
+    'When something fails, you now get a plain next step instead of a technical database message.':
+      '문제가 생기면 기술적인 데이터베이스 문구 대신 다음에 할 일을 쉽게 알려 드려요.',
+    'Private counts page': '비공개 통계 페이지',
+    'The funnel page now asks for a passphrase before it shows any visitor counts.':
+      '이제 통계 페이지는 방문 횟수를 보여 주기 전에 비밀 문구를 확인해요.',
+
+    /* messages from the shared booth database */
+    'This session does not belong to you.': '이 세션은 내 것이 아니에요.',
+    'Choose a template first.': '먼저 템플릿을 골라 주세요.',
+    'This invitation link is not valid.': '초대 링크가 올바르지 않아요.',
+    'This booth is not ready yet. Ask your partner to save their photo first.':
+      '아직 부스가 준비되지 않았어요. 파트너에게 먼저 사진을 저장해 달라고 해 주세요.',
+    'Only JPEG, PNG or WebP photos are accepted.': 'JPEG, PNG, WebP 사진만 사용할 수 있어요.',
+    'The photo must be between 1 KB and 8 MB.': '사진 크기는 1KB 이상 8MB 이하여야 해요.',
+    'The photo path is not valid for this session.': '이 세션에 맞지 않는 사진 경로예요.',
+    'Session not found.': '세션을 찾을 수 없어요.',
+    'Your photo is already saved. Use the invitation link to share it.':
+      '사진이 이미 저장됐어요. 초대 링크로 공유해 보세요.',
+    'Your photo is already saved.': '사진이 이미 저장됐어요.',
+    'This link does not belong to the booth.': '이 링크는 이 부스의 것이 아니에요.',
+    'Could not make a session id. Try again.': '세션 번호를 만들지 못했어요. 다시 시도해 주세요.',
+
+    /* memories */
+    'Our strip': '우리 스트립',
+    'Delete': '삭제',
+    'Remove this strip from this device?': '이 스트립을 이 기기에서 지울까요?',
+    'shared booth': '함께 찍는 부스',
+    'solo booth': '혼자 찍는 부스',
+    '{title} from {date}': '{title} · {date}',
+    'Open {title} in your memories': '추억에서 {title} 열기',
+    'Finished K-BOOTH strip: {title}': '완성한 K-BOOTH 스트립: {title}',
 
     /* landing: your recent strips */
     'On this device': '이 기기에서',
