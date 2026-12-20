@@ -139,6 +139,15 @@
     'Private counts page': '비공개 통계 페이지',
     'The funnel page now asks for a passphrase before it shows any visitor counts.':
       '이제 통계 페이지는 방문 횟수를 보여 주기 전에 비밀 문구를 확인해요.',
+    'Update · 20 December 2026': '업데이트 · 2026년 12월 20일',
+    'Your shared booths now wait for you on this device, and the phone layout is cleaner.':
+      '함께 찍는 부스가 이 기기에 저장되고, 휴대폰 화면도 더 깔끔해졌어요.',
+    'My sessions on this device': '이 기기에 내 세션 저장',
+    'Every shared booth you start or join is saved in this browser. Open “My sessions” to return to an invitation, check a booth, or open a finished strip.':
+      '시작하거나 참여한 함께 찍는 부스가 이 브라우저에 저장돼요. “내 세션”을 열면 초대로 돌아가거나, 부스 상태를 보거나, 완성한 스트립을 열 수 있어요.',
+    'Better on phones': '휴대폰에서 더 편하게',
+    'The phone menu lines up, the page stays still behind the menu, buttons are easier to tap, and the shared template list scrolls inside a small box.':
+      '휴대폰 메뉴가 가지런히 정렬되고, 메뉴 뒤 화면이 움직이지 않으며, 버튼을 누르기 쉬워졌어요. 함께 찍는 부스의 템플릿 목록은 작은 상자 안에서 스크롤돼요.',
 
     /* messages from the shared booth database */
     'This session does not belong to you.': '이 세션은 내 것이 아니에요.',
@@ -165,6 +174,31 @@
     '{title} from {date}': '{title} · {date}',
     'Open {title} in your memories': '추억에서 {title} 열기',
     'Finished K-BOOTH strip: {title}': '완성한 K-BOOTH 스트립: {title}',
+
+    /* sessions on this device */
+    'My sessions': '내 세션',
+    'Shared booths you started or joined here. Open one to see its link, status or finished strip.':
+      '이 기기에서 시작했거나 참여한 함께 찍는 부스예요. 열어서 링크, 상태, 완성한 스트립을 확인하세요.',
+    'No sessions yet. Create or join a shared booth and it will appear here.':
+      '아직 세션이 없어요. 함께 찍는 부스를 만들거나 참여하면 여기에 나타나요.',
+    'Sessions are saved in this browser only. Clearing your browser data removes them. A booth still expires 14 days after it is made.':
+      '세션은 이 브라우저에만 저장돼요. 브라우저 데이터를 지우면 함께 사라져요. 부스는 여전히 만든 날부터 14일 뒤에 만료돼요.',
+    'See finished strips in Memories →': '완성한 스트립은 추억에서 보기 →',
+    'See sessions on this device →': '이 기기의 세션 보기 →',
+    'Open session': '세션 열기',
+    'Remove': '기기에서 지우기',
+    'Remove this session from this device? The photos are not deleted.':
+      '이 세션을 이 기기에서 지울까요? 사진은 삭제되지 않아요.',
+    'Session removed from this device.': '이 기기에서 세션을 지웠어요.',
+    'This session is gone. It was removed from this device.':
+      '이 세션이 없어졌어요. 이 기기에서도 지웠어요.',
+    'Complete': '완성',
+    'Expired': '만료됨',
+    'Waiting for your partner': '파트너를 기다리는 중',
+    'Waiting for your photo': '내 사진을 기다리는 중',
+    'You started this booth.': '내가 시작한 부스예요.',
+    'You were invited to this booth.': '초대받아 참여한 부스예요.',
+    '{template} · Session {id} · {date}': '{template} · 세션 {id} · {date}',
 
     /* landing: your recent strips */
     'On this device': '이 기기에서',

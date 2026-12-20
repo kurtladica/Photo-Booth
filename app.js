@@ -2498,7 +2498,7 @@
 
   /* ================= LDR STUDIO ================= */
   const LDR_KEY = 'k-booth-ldr-v1';
-  const ASSET_V = '20261218c';
+  const ASSET_V = '20261220';
 
   // The template file is big and is not needed for the first paint. Load it
   // after the landing screen is up, or as soon as a template is needed.

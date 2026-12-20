@@ -27,7 +27,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:ital,wght@0,400;0,700;1,400&family=Jost:wght@300;400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=20261218c">
+<link rel="stylesheet" href="styles.css?v=20261220">
 <script>try{if(sessionStorage.getItem('k-booth-booted')==='1')document.documentElement.classList.add('boot-skip');}catch(e){}</script>
 </head>
 <body>
@@ -103,6 +103,7 @@
               <a href="#how-it-works">How It Works</a>
               <a href="#templates-preview">Templates</a>
               <button type="button" class="land-link" id="landMemories">Memories</button>
+              <button type="button" class="land-link" id="landSessions">My sessions</button>
               <a href="#about">About</a>
             </div>
             <div class="land-nav-actions">
@@ -381,6 +382,7 @@
             <p id="asyncResumeText">You have an open booth.</p>
             <button type="button" class="secondary" id="asyncResumeOpen">Resume my booth</button>
           </div>
+          <button type="button" class="land-text-btn" id="asyncSessionsLink">See sessions on this device →</button>
           <p class="hint">Photos go to your own Supabase project. They are not public.</p>
           <button type="button" class="land-text-btn" id="asyncStudioLink">Prefer one device? Use the photo studio →</button>
         </aside>
@@ -958,6 +960,22 @@
       </div>
     </section>
 
+    <!-- MY SESSIONS (shared booths saved on this device) -->
+    <section class="screen" id="screen-device-sessions">
+      <div class="screen-head">
+        <p class="eyebrow">On this device</p>
+        <h2>My sessions</h2>
+        <p>Shared booths you started or joined here. Open one to see its link, status or finished strip.</p>
+      </div>
+      <div class="session-list" id="deviceSessionsList"></div>
+      <p class="hint" id="deviceSessionsEmpty">No sessions yet. Create or join a shared booth and it will appear here.</p>
+      <p class="hint">Sessions are saved in this browser only. Clearing your browser data removes them. A booth still expires 14 days after it is made.</p>
+      <div class="actions">
+        <button type="button" class="ghost" id="deviceSessionsBack">← Home</button>
+        <button type="button" class="ghost" id="deviceSessionsMemories">See finished strips in Memories →</button>
+      </div>
+    </section>
+
     <!-- LDR · TEMPLATE GALLERY -->
     <section class="screen" id="screen-templates">
       <div class="screen-head">
@@ -1159,12 +1177,12 @@
   </div>
 </div>
 
-<script defer src="boot.js?v=20261218c"></script>
-<script defer src="config.js?v=20261218c"></script>
-<script defer src="lang.js?v=20261218c"></script>
-<script defer src="updates.js?v=20261218c"></script>
-<script defer src="app.js?v=20261218c"></script>
-<script defer src="memories.js?v=20261218c"></script>
-<script type="module" src="async-session.js?v=20261218c"></script>
+<script defer src="boot.js?v=20261220"></script>
+<script defer src="config.js?v=20261220"></script>
+<script defer src="lang.js?v=20261220"></script>
+<script defer src="updates.js?v=20261220"></script>
+<script defer src="app.js?v=20261220"></script>
+<script defer src="memories.js?v=20261220"></script>
+<script type="module" src="async-session.js?v=20261220"></script>
 </body>
 </html>

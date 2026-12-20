@@ -8,35 +8,20 @@
   'use strict';
 
   window.KBOOTH_UPDATE = {
-    version: '2026-12-18',
-    kicker: 'Update · 18 December 2026',
+    version: '2026-12-20',
+    kicker: 'Update · 20 December 2026',
     title: "What's new in K-BOOTH",
-    lead: 'Five improvements for a faster, safer booth.',
+    lead: 'Your shared booths now wait for you on this device, and the phone layout is cleaner.',
     items: [
       {
-        icon: '⚡',
-        title: 'Faster first load',
-        text: 'Large unused icons are gone from the site, and the big template file waits until the landing page is ready.',
+        icon: '📱',
+        title: 'My sessions on this device',
+        text: 'Every shared booth you start or join is saved in this browser. Open “My sessions” to return to an invitation, check a booth, or open a finished strip.',
       },
       {
-        icon: '🇰🇷',
-        title: 'Korean memory cards',
-        text: 'Your saved memory cards, buttons and dates now follow the Korean switch.',
-      },
-      {
-        icon: '🛡️',
-        title: 'Tighter shared booth access',
-        text: 'Database functions are now locked down, so only the actions each partner needs are open.',
-      },
-      {
-        icon: '💬',
-        title: 'Clearer error messages',
-        text: 'When something fails, you now get a plain next step instead of a technical database message.',
-      },
-      {
-        icon: '🔒',
-        title: 'Private counts page',
-        text: 'The funnel page now asks for a passphrase before it shows any visitor counts.',
+        icon: '✨',
+        title: 'Better on phones',
+        text: 'The phone menu lines up, the page stays still behind the menu, buttons are easier to tap, and the shared template list scrolls inside a small box.',
       },
     ],
     button: 'Got it',

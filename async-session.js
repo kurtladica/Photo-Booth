@@ -11,6 +11,8 @@
   const CFG = window.KBOOTH_SUPABASE || {};
   const BUCKET = CFG.bucket || 'session-photos';
   const STORE_KEY = 'k-booth-async-v1';
+  const LIST_KEY = 'k-booth-sessions-v1';
+  const LIST_LIMIT = 12;
   const MAX_SIDE = 1280;
 
   const $ = (sel, root = document) => root.querySelector(sel);
@@ -87,6 +89,50 @@
 
   function clearStore() {
     try { localStorage.removeItem(STORE_KEY); } catch { /* ignore */ }
+  }
+
+  // Every shared booth this device started or joined, newest first. Each entry
+  // keeps its private token so the booth can be reopened from the site.
+  function readList() {
+    try {
+      const list = JSON.parse(localStorage.getItem(LIST_KEY) || '[]');
+      return Array.isArray(list) ? list.filter((entry) => entry && entry.id && entry.token) : [];
+    } catch { return []; }
+  }
+
+  function writeList(list) {
+    try { localStorage.setItem(LIST_KEY, JSON.stringify(list.slice(0, LIST_LIMIT))); } catch { /* private mode */ }
+  }
+
+  function rememberDevice(view) {
+    const s = state.session;
+    if (!s.id || !s.token) return;
+    const v = view || s.view || {};
+    const old = readList();
+    const prev = old.find((entry) => entry.id === s.id) || null;
+    const entry = {
+      id: s.id,
+      role: s.role || (prev && prev.role) || 'host',
+      token: s.token,
+      joinToken: s.joinToken || (prev && prev.joinToken) || null,
+      templateId: v.templateId || state.template || (prev && prev.templateId) || 'pink-romance',
+      p1Name: v.p1Name || (prev && prev.p1Name) || '',
+      p2Name: v.p2Name || (prev && prev.p2Name) || '',
+      status: v.status || (prev && prev.status)
+        || (s.role === 'host' ? 'WAITING_FOR_PARTNER_1' : 'WAITING_FOR_PARTNER_2'),
+      createdAt: v.createdAt || (prev && prev.createdAt) || null,
+      completedAt: v.completedAt || (prev && prev.completedAt) || null,
+      expiresAt: v.expiresAt || (prev && prev.expiresAt) || null,
+      touchedAt: Date.now(),
+    };
+    writeList([entry].concat(old.filter((item) => item.id !== s.id)));
+  }
+
+  function forgetDevice(id) {
+    if (!id) return;
+    writeList(readList().filter((entry) => entry.id !== id));
+    const saved = readStore();
+    if (saved && saved.id === id) clearStore();
   }
 
   function toast(message) {
@@ -258,6 +304,7 @@
       id: s.id, role: s.role, token: s.token,
       joinToken: s.joinToken || null, template: state.template, savedAt: Date.now(),
     });
+    rememberDevice(s.view);
   }
 
   async function createSession(name) {
@@ -289,11 +336,13 @@
     const client = await getClient();
     const { data, error } = await client.rpc('booth_open', { p_id: id, p_token: token });
     if (error) throw error;
+    const previousId = state.session.id;
     state.session.id = id;
     state.session.token = token;
     state.session.role = data.role;
     state.session.view = data;
     if (data.role === 'guest') state.session.joinToken = token;
+    else if (previousId !== id) state.session.joinToken = null;
     remember();
     return data;
   }
@@ -307,6 +356,7 @@
     });
     if (error) throw error;
     state.session.view = data;
+    rememberDevice(data);
     return data;
   }
 
@@ -322,6 +372,7 @@
     });
     if (error) throw error;
     state.session.view = data;
+    rememberDevice(data);
     return data;
   }
 
@@ -415,6 +466,7 @@
     const { data, error } = await client.rpc('booth_open', { p_id: s.id, p_token: s.token });
     if (error) throw error;
     state.session.view = data;
+    rememberDevice(data);
     return data;
   }
 
@@ -848,6 +900,7 @@
         await createSession(name);
         state.session.view = { templateId: state.template, p1Name: name, status: 'WAITING_FOR_PARTNER_1' };
       }
+      remember();
       openCapture('host');
     } catch (err) {
       showError(el.asyncCreateNote, friendly(err));
@@ -952,6 +1005,7 @@
       if (saved && saved.id === s.id && saved.joinToken) s.joinToken = saved.joinToken;
     }
     state.session.view = view || state.session.view;
+    rememberDevice(state.session.view);
     const current = state.session.view || {};
     const url = s.joinToken ? invitationUrl(s.id, s.joinToken) : '';
     s.joinUrl = url;
@@ -1214,7 +1268,7 @@
     if (!qrLibPromise) {
       qrLibPromise = new Promise((resolve, reject) => {
         const script = document.createElement('script');
-        script.src = 'qrcode.js?v=20261218c';
+        script.src = 'qrcode.js?v=20261220';
         script.async = true;
         script.onload = () => (window.qrcode ? resolve(window.qrcode) : reject(new Error('QR missing')));
         script.onerror = () => { qrLibPromise = null; script.remove(); reject(new Error('QR failed')); };
@@ -1325,6 +1379,7 @@
     if (!window.confirm(tr('Delete this booth and both photos now? This cannot be undone.'))) return;
     showError(el.asyncInviteError, '');
     if (el.asyncDelete) el.asyncDelete.disabled = true;
+    const deletedId = s.id;
     try {
       const client = await getClient();
       const view = s.view || {};
@@ -1336,6 +1391,7 @@
       const { error } = await client.rpc('booth_delete', { p_id: s.id, p_token: s.token });
       if (error) throw error;
       clearStore();
+      forgetDevice(deletedId);
       stopWatching();
       state.session.id = null;
       state.session.role = null;
@@ -1479,6 +1535,7 @@
     state.session.view = view || state.session.view;
     const s = state.session.view;
     if (!s) return;
+    rememberDevice(s);
     state.finalCanvas = null;
     if (el.asyncFinalCanvas) {
       el.asyncFinalCanvas.width = 1;
@@ -1719,6 +1776,126 @@
   }
 
   /* ------------------------------------------------------------------ */
+  /* Screen: sessions saved on this device                              */
+  /* ------------------------------------------------------------------ */
+
+  function templateName(id) {
+    if (window.KBOOTH_LDR) {
+      try {
+        const tpl = window.KBOOTH_LDR.byId(id);
+        if (tpl && tpl.name) return tpl.name;
+      } catch { /* fall back to the plain label */ }
+    }
+    return tr('Shared template');
+  }
+
+  function sessionStatusLabel(entry) {
+    if (entry.status === 'COMPLETED') return tr('Complete');
+    if (entry.status === 'EXPIRED') return tr('Expired');
+    if (entry.status === 'WAITING_FOR_PARTNER_2' && entry.role === 'host') {
+      return tr('Waiting for your partner');
+    }
+    return tr('Waiting for your photo');
+  }
+
+  function sessionDate(value) {
+    if (!value) return '';
+    const d = new Date(value);
+    if (Number.isNaN(d.getTime())) return '';
+    return d.toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short', year: 'numeric' });
+  }
+
+  async function renderDeviceSessions() {
+    if (!el.deviceSessionsList) return;
+    const list = readList();
+    el.deviceSessionsList.textContent = '';
+    if (el.deviceSessionsEmpty) el.deviceSessionsEmpty.hidden = list.length > 0;
+    list.forEach((entry) => {
+      const card = document.createElement('article');
+      card.className = 'session-card';
+
+      const top = document.createElement('div');
+      top.className = 'session-top';
+      const title = document.createElement('b');
+      title.className = 'session-title';
+      const names = [entry.p1Name, entry.p2Name].filter(Boolean);
+      title.textContent = names.length ? names.join(' & ') : templateName(entry.templateId);
+      const pill = document.createElement('span');
+      pill.className = 'session-status';
+      pill.dataset.status = entry.status || '';
+      pill.textContent = sessionStatusLabel(entry);
+      top.append(title, pill);
+
+      const meta = document.createElement('p');
+      meta.className = 'hint session-meta';
+      meta.textContent = trt('{template} · Session {id} · {date}', {
+        template: templateName(entry.templateId),
+        id: entry.id,
+        date: sessionDate(entry.completedAt || entry.createdAt || entry.touchedAt),
+      });
+
+      const role = document.createElement('p');
+      role.className = 'hint session-role';
+      role.textContent = entry.role === 'host'
+        ? tr('You started this booth.')
+        : tr('You were invited to this booth.');
+
+      const actions = document.createElement('div');
+      actions.className = 'session-actions';
+      const openBtn = document.createElement('button');
+      openBtn.type = 'button';
+      openBtn.className = 'primary';
+      openBtn.textContent = tr('Open session');
+      openBtn.addEventListener('click', () => openDeviceSession(entry));
+      const removeBtn = document.createElement('button');
+      removeBtn.type = 'button';
+      removeBtn.className = 'ghost';
+      removeBtn.textContent = tr('Remove');
+      removeBtn.addEventListener('click', () => {
+        if (!window.confirm(tr('Remove this session from this device? The photos are not deleted.'))) return;
+        forgetDevice(entry.id);
+        toast('Session removed from this device.');
+        renderDeviceSessions();
+      });
+      actions.append(openBtn, removeBtn);
+
+      card.append(top, meta, role, actions);
+      el.deviceSessionsList.appendChild(card);
+    });
+  }
+
+  function openDeviceSessions() {
+    whenTemplates().then(() => {
+      go('device-sessions');
+      renderDeviceSessions();
+    });
+  }
+
+  async function openDeviceSession(entry) {
+    if (!entry || !entry.id || !entry.token) return;
+    state.template = entry.templateId || state.template;
+    try {
+      const view = await openSession(entry.id, entry.token);
+      if (entry.joinToken && state.session.role === 'host') state.session.joinToken = entry.joinToken;
+      state.template = view.templateId || state.template;
+      rememberDevice(view);
+      if (view.status === 'COMPLETED') openFinal(view);
+      else if (view.status === 'WAITING_FOR_PARTNER_1' && state.session.role === 'host') openCapture('host');
+      else if (state.session.role === 'host') openInvite(view);
+      else openJoin(entry.id, entry.token);
+    } catch (err) {
+      const raw = (err && (err.message || err.msg)) || '';
+      if (/not found|not valid|does not belong/i.test(raw)) {
+        forgetDevice(entry.id);
+        toast('This session is gone. It was removed from this device.');
+        renderDeviceSessions();
+      } else {
+        toast(friendly(err));
+      }
+    }
+  }
+
+  /* ------------------------------------------------------------------ */
   /* Resume and routing                                                 */
   /* ------------------------------------------------------------------ */
 
@@ -1782,6 +1959,8 @@
       'asyncPhotoFile', 'asyncUploadLabel',
       'asyncDownloadPack', 'asyncDownloadStory', 'asyncDownloadPrint', 'asyncDownloadSquare',
       'asyncShareSizes', 'asyncShareStory', 'asyncShareSquare',
+      'deviceSessionsList', 'deviceSessionsEmpty', 'deviceSessionsBack', 'deviceSessionsMemories',
+      'asyncSessionsLink', 'landSessions',
     ];
     ids.forEach((id) => { el[id] = document.getElementById(id); });
   }
@@ -1802,6 +1981,14 @@
     if (el.asyncCreateStart) el.asyncCreateStart.addEventListener('click', startHostCamera);
     if (el.asyncCreateBack) el.asyncCreateBack.addEventListener('click', () => go('welcome'));
     if (el.asyncResumeOpen) el.asyncResumeOpen.addEventListener('click', () => { whenTemplates().then(resume); });
+    if (el.landSessions) el.landSessions.addEventListener('click', openDeviceSessions);
+    if (el.asyncSessionsLink) el.asyncSessionsLink.addEventListener('click', openDeviceSessions);
+    if (el.deviceSessionsBack) el.deviceSessionsBack.addEventListener('click', () => go('welcome'));
+    if (el.deviceSessionsMemories) {
+      el.deviceSessionsMemories.addEventListener('click', () => {
+        if (window.KBOOTH_MEMORIES) window.KBOOTH_MEMORIES.open();
+      });
+    }
 
     if (el.asyncShutter) el.asyncShutter.addEventListener('click', () => { if (!state.saving) takeShot(); });
     if (el.asyncSwitchCam) el.asyncSwitchCam.addEventListener('click', switchCamera);

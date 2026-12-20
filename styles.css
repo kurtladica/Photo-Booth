@@ -2534,6 +2534,32 @@ main:focus { outline: none; }
 .memory-actions button { flex: 1; padding: 7px 8px; font-size: 0.74rem; }
 #screen-memories .actions { margin-top: 4px; }
 
+.session-list { display: grid; gap: 12px; margin: 8px 0 16px; }
+.session-card {
+  background: #fff;
+  border-radius: 16px;
+  padding: 14px 16px;
+  box-shadow: 0 12px 30px -24px rgba(80, 45, 60, 0.55);
+  display: grid;
+  gap: 6px;
+}
+.session-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.session-title { color: var(--ink); font-size: 1rem; }
+.session-status {
+  font-size: 0.72rem;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #f7eef0;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.session-status[data-status="COMPLETED"] { background: #e6f4ea; color: #2f6b44; }
+.session-status[data-status="EXPIRED"] { background: #f6e9e9; color: #a33a4a; }
+.session-meta, .session-role { margin: 0; }
+.session-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+.session-actions button { flex: 1 1 140px; padding: 9px 12px; font-size: 0.8rem; }
+#screen-device-sessions .actions { margin-top: 6px; }
+
 .async-pack { margin-top: 4px; }
 #screen-async-final .pack-share { margin-top: 8px; }
 
