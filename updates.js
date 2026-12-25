@@ -8,20 +8,15 @@
   'use strict';
 
   window.KBOOTH_UPDATE = {
-    version: '2026-12-20',
-    kicker: 'Update · 20 December 2026',
+    version: '2026-12-25',
+    kicker: 'Update · 25 December 2026',
     title: "What's new in K-BOOTH",
-    lead: 'Your shared booths now wait for you on this device, and the phone layout is cleaner.',
+    lead: 'Three new Christmas templates are ready for your shared booth.',
     items: [
       {
-        icon: '📱',
-        title: 'My sessions on this device',
-        text: 'Every shared booth you start or join is saved in this browser. Open “My sessions” to return to an invitation, check a booth, or open a finished strip.',
-      },
-      {
-        icon: '✨',
-        title: 'Better on phones',
-        text: 'The phone menu lines up, the page stays still behind the menu, buttons are easier to tap, and the shared template list scrolls inside a small box.',
+        icon: '🎄',
+        title: 'A premium Christmas set',
+        text: 'Noel Noir, Crimson Velvet and First Snow bring gold details and a warm holiday mood. Find them under Seasonal in the shared booth.',
       },
     ],
     button: 'Got it',

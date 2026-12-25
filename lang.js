@@ -148,6 +148,12 @@
     'Better on phones': '휴대폰에서 더 편하게',
     'The phone menu lines up, the page stays still behind the menu, buttons are easier to tap, and the shared template list scrolls inside a small box.':
       '휴대폰 메뉴가 가지런히 정렬되고, 메뉴 뒤 화면이 움직이지 않으며, 버튼을 누르기 쉬워졌어요. 함께 찍는 부스의 템플릿 목록은 작은 상자 안에서 스크롤돼요.',
+    'Update · 25 December 2026': '업데이트 · 2026년 12월 25일',
+    'Three new Christmas templates are ready for your shared booth.':
+      '함께 찍는 부스에 크리스마스 템플릿 세 가지가 새로 추가됐어요.',
+    'A premium Christmas set': '고급스러운 크리스마스 세트',
+    'Noel Noir, Crimson Velvet and First Snow bring gold details and a warm holiday mood. Find them under Seasonal in the shared booth.':
+      '노엘 누아, 크림슨 벨벳, 퍼스트 스노우가 금빛 디테일과 따뜻한 연말 분위기를 담았어요. 함께 찍는 부스의 Seasonal에서 찾을 수 있어요.',
 
     /* messages from the shared booth database */
     'This session does not belong to you.': '이 세션은 내 것이 아니에요.',
@@ -194,6 +200,7 @@
       '이 세션이 없어졌어요. 이 기기에서도 지웠어요.',
     'Complete': '완성',
     'Expired': '만료됨',
+    'Open to check': '열어서 확인',
     'Waiting for your partner': '파트너를 기다리는 중',
     'Waiting for your photo': '내 사진을 기다리는 중',
     'You started this booth.': '내가 시작한 부스예요.',

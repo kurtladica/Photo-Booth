@@ -131,6 +131,53 @@
     ctx.restore();
   }
 
+  function bauble(ctx, cx, cy, r, color, fill) {
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = Math.max(1.1, r * 0.09);
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - r - r * 0.5);
+    ctx.lineTo(cx, cy - r);
+    ctx.stroke();
+    ctx.strokeRect(cx - r * 0.24, cy - r - r * 0.22, r * 0.48, r * 0.24);
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    if (fill) {
+      ctx.fillStyle = fill;
+      ctx.fill();
+    }
+    ctx.stroke();
+    ctx.globalAlpha *= 0.55;
+    ctx.beginPath();
+    ctx.arc(cx - r * 0.3, cy - r * 0.28, r * 0.36, Math.PI * 0.85, Math.PI * 1.55);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function holly(ctx, cx, cy, size, leafColor, berryColor) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    [-1, 1].forEach((side) => {
+      ctx.save();
+      ctx.scale(side, 1);
+      ctx.fillStyle = leafColor;
+      ctx.beginPath();
+      ctx.moveTo(size * 0.06, 0);
+      ctx.quadraticCurveTo(size * 0.55, -size * 0.52, size, -size * 0.06);
+      ctx.quadraticCurveTo(size * 0.55, size * 0.36, size * 0.06, 0);
+      ctx.fill();
+      ctx.restore();
+    });
+    ctx.fillStyle = berryColor;
+    [[-size * 0.14, size * 0.14], [size * 0.14, size * 0.16], [0, size * 0.32]].forEach(([bx, by]) => {
+      ctx.beginPath();
+      ctx.arc(bx, by, size * 0.12, 0, Math.PI * 2);
+      ctx.fill();
+    });
+    ctx.restore();
+  }
+
   function tape(ctx, cx, cy, w, h, angle, color) {
     ctx.save();
     ctx.translate(cx, cy);
@@ -4442,6 +4489,221 @@
         const loc = locationLine(d);
         if (loc) label(ctx, loc, 310, 690, 7.5, '#b89a72', 1.8, 400);
         label(ctx, 'K · BOOTH  /  VINYL', 310, 804, 7, '#b89a72', 2.8, 400);
+      },
+    },
+    {
+      id: 'noel-noir',
+      name: 'Noel Noir',
+      category: 'Seasonal',
+      desc: 'Evergreen velvet, fine gold lines and a calm Christmas night.',
+      designW: 620,
+      designH: 860,
+      shots: { A: 1, B: 1 },
+      customBg: false,
+      decor: false,
+      draw(ctx, d) {
+        const bg = ctx.createLinearGradient(0, 0, 0, 860);
+        bg.addColorStop(0, '#0c2e26');
+        bg.addColorStop(0.55, '#16503f');
+        bg.addColorStop(1, '#082019');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, 620, 860);
+
+        const glow = ctx.createRadialGradient(310, 360, 60, 310, 380, 440);
+        glow.addColorStop(0, 'rgba(214,178,110,0.16)');
+        glow.addColorStop(1, 'rgba(214,178,110,0)');
+        ctx.fillStyle = glow;
+        ctx.fillRect(0, 0, 620, 860);
+
+        const rand = seeded(53);
+        for (let i = 0; i < 26; i += 1) {
+          ctx.fillStyle = `rgba(244,232,204,${0.18 + rand() * 0.3})`;
+          ctx.beginPath();
+          ctx.arc(40 + rand() * 540, 40 + rand() * 780, 0.8 + rand() * 1.4, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        ctx.strokeStyle = 'rgba(208,176,118,0.75)';
+        ctx.lineWidth = 1.4;
+        ctx.strokeRect(26, 26, 568, 808);
+        ctx.strokeStyle = 'rgba(208,176,118,0.3)';
+        ctx.lineWidth = 0.8;
+        ctx.strokeRect(35, 35, 550, 790);
+        decoCorner(ctx, 46, 46, 28, 'rgba(208,176,118,0.75)');
+        decoCorner(ctx, 574, 46, 28, 'rgba(208,176,118,0.75)', -1, 1);
+        decoCorner(ctx, 46, 814, 28, 'rgba(208,176,118,0.75)', 1, -1);
+        decoCorner(ctx, 574, 814, 28, 'rgba(208,176,118,0.75)', -1, -1);
+
+        snowflake(ctx, 92, 86, 12, '#d0b076', 0.85);
+        snowflake(ctx, 528, 86, 12, '#d0b076', 0.85);
+        label(ctx, 'NOEL NOIR', 310, 90, 9, '#d0b076', 5.4, 500);
+        fitText(ctx, `${nm(d, 'A')} & ${nm(d, 'B')}`, 310, 136, 33, SERIF, '#f3ecd9', 450);
+        divider(ctx, 310, 162, 170, 'rgba(208,176,118,0.65)');
+
+        photo(ctx, d, 'A', 0, { x: 60, y: 196, w: 232, h: 300, mat: 8, matColor: '#f8f3e5', radius: 1, border: 'rgba(208,176,118,0.55)' });
+        photo(ctx, d, 'B', 0, { x: 328, y: 196, w: 232, h: 300, mat: 8, matColor: '#f8f3e5', radius: 1, border: 'rgba(208,176,118,0.55)' });
+
+        label(ctx, nm(d, 'A'), 176, 542, 10, '#efe6d0', 3, 400);
+        label(ctx, nm(d, 'B'), 444, 542, 10, '#efe6d0', 3, 400);
+        snowflake(ctx, 310, 538, 9, '#d0b076', 0.9);
+
+        if (captionOf(d)) fitText(ctx, captionOf(d), 310, 596, 21, SCRIPT, '#f0e6cd', 460);
+        label(ctx, d.dateText, 310, 632, 8.5, '#c6a978', 2.8);
+        const loc = locationLine(d);
+        if (loc) label(ctx, loc, 310, 658, 7.5, '#b89c6d', 1.8, 400);
+
+        ctx.strokeStyle = 'rgba(208,176,118,0.45)';
+        ctx.lineWidth = 0.8;
+        ctx.beginPath();
+        ctx.moveTo(150, 730);
+        ctx.quadraticCurveTo(310, 758, 470, 730);
+        ctx.stroke();
+        bauble(ctx, 210, 752, 13, 'rgba(208,176,118,0.85)', 'rgba(208,176,118,0.1)');
+        bauble(ctx, 310, 760, 16, 'rgba(208,176,118,0.9)', 'rgba(208,176,118,0.12)');
+        bauble(ctx, 410, 752, 13, 'rgba(208,176,118,0.85)', 'rgba(208,176,118,0.1)');
+        label(ctx, 'K · BOOTH  /  NOEL', 310, 808, 7, '#c6a978', 2.8, 400);
+      },
+    },
+    {
+      id: 'crimson-velvet',
+      name: 'Crimson Velvet',
+      category: 'Seasonal',
+      desc: 'Burgundy velvet, a gold ribbon bow and a warm holiday glow.',
+      designW: 620,
+      designH: 860,
+      shots: { A: 1, B: 1 },
+      customBg: false,
+      decor: false,
+      draw(ctx, d) {
+        const bg = ctx.createLinearGradient(0, 0, 620, 860);
+        bg.addColorStop(0, '#3d0a13');
+        bg.addColorStop(0.5, '#6f1522');
+        bg.addColorStop(1, '#2f070e');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, 620, 860);
+
+        const sheen = ctx.createRadialGradient(310, 330, 40, 310, 380, 460);
+        sheen.addColorStop(0, 'rgba(255,214,160,0.2)');
+        sheen.addColorStop(1, 'rgba(255,214,160,0)');
+        ctx.fillStyle = sheen;
+        ctx.fillRect(0, 0, 620, 860);
+
+        ctx.strokeStyle = gold(ctx, 26, 26, 568, 808, true);
+        ctx.lineWidth = 1.4;
+        ctx.strokeRect(26, 26, 568, 808);
+        ctx.strokeStyle = 'rgba(222,184,122,0.35)';
+        ctx.lineWidth = 0.8;
+        ctx.strokeRect(36, 36, 548, 788);
+        decoCorner(ctx, 48, 48, 26, 'rgba(222,184,122,0.8)');
+        decoCorner(ctx, 572, 48, 26, 'rgba(222,184,122,0.8)', -1, 1);
+        decoCorner(ctx, 48, 812, 26, 'rgba(222,184,122,0.8)', 1, -1);
+        decoCorner(ctx, 572, 812, 26, 'rgba(222,184,122,0.8)', -1, -1);
+
+        ribbonBow(ctx, 310, 72, 24, '#b8863f');
+        ribbonBow(ctx, 310, 68, 16, '#e3bd78');
+        heart(ctx, 310, 68, 5, 'rgba(255,246,226,0.9)');
+
+        label(ctx, 'CRIMSON & GOLD', 310, 122, 9, '#e2c283', 5.4, 500);
+        fitText(ctx, `${nm(d, 'A')} & ${nm(d, 'B')}`, 310, 166, 32, SERIF, '#fbefdb', 450);
+        divider(ctx, 310, 192, 160, 'rgba(222,184,122,0.65)');
+
+        photo(ctx, d, 'A', 0, { x: 64, y: 226, w: 228, h: 288, mat: 8, matColor: '#fbf4e3', radius: 1, border: 'rgba(222,184,122,0.6)' });
+        photo(ctx, d, 'B', 0, { x: 328, y: 226, w: 228, h: 288, mat: 8, matColor: '#fbf4e3', radius: 1, border: 'rgba(222,184,122,0.6)' });
+
+        label(ctx, nm(d, 'A'), 178, 554, 10, '#f7ead2', 3, 400);
+        label(ctx, nm(d, 'B'), 442, 554, 10, '#f7ead2', 3, 400);
+        star(ctx, 310, 550, 7, '#e2c283', 5, 0.9);
+
+        if (captionOf(d)) fitText(ctx, captionOf(d), 310, 608, 21, SCRIPT, '#fbefdb', 460);
+        label(ctx, d.dateText, 310, 644, 8.5, '#d4b276', 2.8);
+        const loc = locationLine(d);
+        if (loc) label(ctx, loc, 310, 670, 7.5, '#c4a267', 1.8, 400);
+
+        holly(ctx, 310, 742, 24, 'rgba(222,184,122,0.75)', '#e2c283');
+        sparkle(ctx, 258, 742, 6, 'rgba(222,184,122,0.8)');
+        sparkle(ctx, 362, 742, 6, 'rgba(222,184,122,0.8)');
+        label(ctx, 'K · BOOTH  /  CRIMSON', 310, 808, 7, '#d4b276', 2.8, 400);
+      },
+    },
+    {
+      id: 'first-snow',
+      name: 'First Snow',
+      category: 'Seasonal',
+      desc: 'Ivory paper, gold arches and the first soft snowfall.',
+      designW: 620,
+      designH: 860,
+      shots: { A: 1, B: 1 },
+      customBg: false,
+      decor: false,
+      draw(ctx, d) {
+        const bg = ctx.createLinearGradient(0, 0, 0, 860);
+        bg.addColorStop(0, '#f6f9fc');
+        bg.addColorStop(0.5, '#e9f0f6');
+        bg.addColorStop(1, '#fbfaf5');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, 620, 860);
+
+        const rand = seeded(67);
+        for (let i = 0; i < 34; i += 1) {
+          const x = 40 + rand() * 540;
+          const y = 40 + rand() * 780;
+          if (i % 3 === 0) snowflake(ctx, x, y, 4 + rand() * 7, 'rgba(150,176,200,0.5)', 0.55);
+          else {
+            ctx.fillStyle = `rgba(255,255,255,${0.5 + rand() * 0.4})`;
+            ctx.beginPath();
+            ctx.arc(x, y, 1.4 + rand() * 2.2, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+
+        ctx.strokeStyle = 'rgba(168,150,110,0.65)';
+        ctx.lineWidth = 1.2;
+        ctx.strokeRect(28, 28, 564, 804);
+        ctx.strokeStyle = 'rgba(168,150,110,0.28)';
+        ctx.lineWidth = 0.8;
+        ctx.strokeRect(36, 36, 548, 788);
+
+        snowflake(ctx, 96, 92, 13, '#b3a17d', 0.85);
+        snowflake(ctx, 524, 92, 13, '#b3a17d', 0.85);
+        label(ctx, 'FIRST SNOW', 310, 94, 9, '#7d8ea0', 5.4, 500);
+        fitText(ctx, `${nm(d, 'A')} & ${nm(d, 'B')}`, 310, 140, 33, SERIF, '#2b3a4a', 450);
+        divider(ctx, 310, 166, 170, 'rgba(168,150,110,0.7)');
+
+        const archFrame = (x, y, w, h) => {
+          ctx.save();
+          ctx.strokeStyle = gold(ctx, x, y, w, h, true);
+          ctx.lineWidth = 2;
+          arch(ctx, x - 9, y - 9, w + 18, h + 9, Math.min(w / 2 + 9, h));
+          ctx.stroke();
+          ctx.strokeStyle = 'rgba(168,150,110,0.5)';
+          ctx.lineWidth = 0.8;
+          arch(ctx, x - 16, y - 16, w + 32, h + 16, Math.min(w / 2 + 16, h));
+          ctx.stroke();
+          ctx.restore();
+        };
+        archFrame(66, 206, 224, 300);
+        archFrame(330, 206, 224, 300);
+        photo(ctx, d, 'A', 0, { x: 66, y: 206, w: 224, h: 300, shape: 'arch', mat: 0, shadow: false, border: 'rgba(140,150,160,0.55)', borderWidth: 1 });
+        photo(ctx, d, 'B', 0, { x: 330, y: 206, w: 224, h: 300, shape: 'arch', mat: 0, shadow: false, border: 'rgba(140,150,160,0.55)', borderWidth: 1 });
+
+        label(ctx, nm(d, 'A'), 178, 558, 10, '#34475b', 3, 500);
+        label(ctx, nm(d, 'B'), 442, 558, 10, '#34475b', 3, 500);
+        snowflake(ctx, 310, 554, 9, '#b3a17d', 0.9);
+
+        if (captionOf(d)) fitText(ctx, captionOf(d), 310, 612, 21, SCRIPT, '#334455', 460);
+        label(ctx, d.dateText, 310, 650, 8.5, '#8493a3', 2.8);
+        const loc = locationLine(d);
+        if (loc) label(ctx, loc, 310, 676, 7.5, '#93a2b1', 1.8, 400);
+
+        ctx.strokeStyle = 'rgba(168,150,110,0.55)';
+        ctx.lineWidth = 0.9;
+        ctx.beginPath();
+        ctx.moveTo(210, 738);
+        ctx.lineTo(410, 738);
+        ctx.stroke();
+        snowflake(ctx, 232, 738, 7, '#b3a17d', 0.8);
+        snowflake(ctx, 388, 738, 7, '#b3a17d', 0.8);
+        label(ctx, 'K · BOOTH  /  FIRST SNOW', 310, 804, 7, '#8b9aa9', 2.8, 400);
       },
     },
   ];

@@ -10,8 +10,10 @@
 
   const CFG = window.KBOOTH_SUPABASE || {};
   const BUCKET = CFG.bucket || 'session-photos';
-  const STORE_KEY = 'k-booth-async-v1';
   const LIST_KEY = 'k-booth-sessions-v1';
+  // Older versions saved only the last booth under this key. The list replaces
+  // it, and adoptLegacyStore() moves any saved booth into the list once.
+  const LEGACY_KEY = 'k-booth-async-v1';
   const LIST_LIMIT = 12;
   const MAX_SIDE = 1280;
 
@@ -75,28 +77,18 @@
   /* Small helpers                                                      */
   /* ------------------------------------------------------------------ */
 
-  function store(data) {
-    try {
-      localStorage.setItem(STORE_KEY, JSON.stringify(data));
-    } catch { /* private mode: the person can still use the open page */ }
-  }
-
-  function readStore() {
-    try {
-      return JSON.parse(localStorage.getItem(STORE_KEY) || 'null') || null;
-    } catch { return null; }
-  }
-
-  function clearStore() {
-    try { localStorage.removeItem(STORE_KEY); } catch { /* ignore */ }
-  }
-
   // Every shared booth this device started or joined, newest first. Each entry
-  // keeps its private token so the booth can be reopened from the site.
+  // keeps its private token so the booth can be reopened from the site. The
+  // token is never shown in the page, and Remove or clearing browser data
+  // deletes it.
   function readList() {
     try {
       const list = JSON.parse(localStorage.getItem(LIST_KEY) || '[]');
-      return Array.isArray(list) ? list.filter((entry) => entry && entry.id && entry.token) : [];
+      if (!Array.isArray(list)) return [];
+      return list
+        .filter((entry) => entry && typeof entry.id === 'string' && entry.id
+          && typeof entry.token === 'string' && entry.token)
+        .slice(0, LIST_LIMIT);
     } catch { return []; }
   }
 
@@ -104,35 +96,68 @@
     try { localStorage.setItem(LIST_KEY, JSON.stringify(list.slice(0, LIST_LIMIT))); } catch { /* private mode */ }
   }
 
+  function adoptLegacyStore() {
+    let saved = null;
+    try { saved = JSON.parse(localStorage.getItem(LEGACY_KEY) || 'null'); } catch { saved = null; }
+    if (!saved || typeof saved.id !== 'string' || !saved.id || typeof saved.token !== 'string' || !saved.token) return;
+    try { localStorage.removeItem(LEGACY_KEY); } catch { /* ignore */ }
+    const list = readList();
+    if (list.some((entry) => entry.id === saved.id)) return;
+    const role = saved.role === 'guest' ? 'guest' : 'host';
+    list.push({
+      id: saved.id,
+      role,
+      token: saved.token,
+      joinToken: role === 'guest' ? null : (saved.joinToken || null),
+      templateId: saved.template || '',
+      p1Name: '',
+      p2Name: '',
+      status: '',
+      date: new Date(saved.savedAt || Date.now()).toISOString(),
+    });
+    writeList(list);
+  }
+
   function rememberDevice(view) {
     const s = state.session;
     if (!s.id || !s.token) return;
     const v = view || s.view || {};
-    const old = readList();
-    const prev = old.find((entry) => entry.id === s.id) || null;
+    const list = readList();
+    const prev = list.find((entry) => entry.id === s.id) || {};
+    const role = s.role || prev.role || 'host';
     const entry = {
       id: s.id,
-      role: s.role || (prev && prev.role) || 'host',
+      role,
       token: s.token,
-      joinToken: s.joinToken || (prev && prev.joinToken) || null,
-      templateId: v.templateId || state.template || (prev && prev.templateId) || 'pink-romance',
-      p1Name: v.p1Name || (prev && prev.p1Name) || '',
-      p2Name: v.p2Name || (prev && prev.p2Name) || '',
-      status: v.status || (prev && prev.status)
-        || (s.role === 'host' ? 'WAITING_FOR_PARTNER_1' : 'WAITING_FOR_PARTNER_2'),
-      createdAt: v.createdAt || (prev && prev.createdAt) || null,
-      completedAt: v.completedAt || (prev && prev.completedAt) || null,
-      expiresAt: v.expiresAt || (prev && prev.expiresAt) || null,
-      touchedAt: Date.now(),
+      joinToken: role === 'guest' ? null : (s.joinToken || prev.joinToken || null),
+      templateId: v.templateId || state.template || prev.templateId || '',
+      p1Name: v.p1Name || prev.p1Name || '',
+      p2Name: v.p2Name || prev.p2Name || '',
+      status: v.status || prev.status || (s.role === 'host' ? 'WAITING_FOR_PARTNER_1' : 'WAITING_FOR_PARTNER_2'),
+      date: v.completedAt || v.createdAt || prev.date || new Date().toISOString(),
     };
-    writeList([entry].concat(old.filter((item) => item.id !== s.id)));
+    writeList([entry].concat(list.filter((item) => item.id !== s.id)));
   }
 
   function forgetDevice(id) {
     if (!id) return;
     writeList(readList().filter((entry) => entry.id !== id));
-    const saved = readStore();
-    if (saved && saved.id === id) clearStore();
+  }
+
+  function resetSession() {
+    stopWatching();
+    const s = state.session;
+    s.id = null;
+    s.role = null;
+    s.token = null;
+    s.view = null;
+    s.joinToken = null;
+    s.joinUrl = '';
+  }
+
+  function resumableHost() {
+    return readList().find((entry) => entry.role === 'host'
+      && entry.status !== 'COMPLETED' && entry.status !== 'EXPIRED') || null;
   }
 
   function toast(message) {
@@ -297,16 +322,6 @@
   /* Data calls                                                         */
   /* ------------------------------------------------------------------ */
 
-  function remember() {
-    const s = state.session;
-    if (!s.id || !s.token) return;
-    store({
-      id: s.id, role: s.role, token: s.token,
-      joinToken: s.joinToken || null, template: state.template, savedAt: Date.now(),
-    });
-    rememberDevice(s.view);
-  }
-
   async function createSession(name) {
     const client = await getClient();
     const { data, error } = await client.rpc('booth_create', {
@@ -319,7 +334,7 @@
     state.session.token = data.hostToken;
     state.session.joinToken = data.joinToken;
     state.session.view = null;
-    remember();
+    rememberDevice();
     track('booth_created');
     return data;
   }
@@ -332,18 +347,25 @@
     } catch { /* ignore */ }
   }
 
-  async function openSession(id, token) {
+  async function openSession(id, token, joinToken) {
     const client = await getClient();
     const { data, error } = await client.rpc('booth_open', { p_id: id, p_token: token });
     if (error) throw error;
-    const previousId = state.session.id;
-    state.session.id = id;
-    state.session.token = token;
-    state.session.role = data.role;
-    state.session.view = data;
-    if (data.role === 'guest') state.session.joinToken = token;
-    else if (previousId !== id) state.session.joinToken = null;
-    remember();
+    const s = state.session;
+    const previousId = s.id;
+    s.id = id;
+    s.token = token;
+    s.role = data.role;
+    s.view = data;
+    if (data.role === 'guest') {
+      s.joinToken = token;
+    } else {
+      // The guest key comes from the host link, the saved list entry, or the
+      // same booth already open in this tab.
+      const entry = readList().find((item) => item.id === id);
+      s.joinToken = joinToken || (entry && entry.joinToken) || (previousId === id ? s.joinToken : null);
+    }
+    rememberDevice(data);
     return data;
   }
 
@@ -865,12 +887,11 @@
   function openCreate() {
     state.notified = null;
     showError(el.asyncCreateNote, '');
-    const saved = readStore();
+    const openHost = resumableHost();
     if (el.asyncResumeCard) {
-      const resume = saved && saved.id && saved.role === 'host' && saved.token;
-      el.asyncResumeCard.hidden = !resume;
-      if (resume && el.asyncResumeText) {
-        el.asyncResumeText.textContent = trt('You have an open booth ({id}). Open it to see the invitation link and status.', { id: saved.id });
+      el.asyncResumeCard.hidden = !openHost;
+      if (openHost && el.asyncResumeText) {
+        el.asyncResumeText.textContent = trt('You have an open booth ({id}). Open it to see the invitation link and status.', { id: openHost.id });
       }
     }
     buildTemplateGrid();
@@ -900,7 +921,7 @@
         await createSession(name);
         state.session.view = { templateId: state.template, p1Name: name, status: 'WAITING_FOR_PARTNER_1' };
       }
-      remember();
+      rememberDevice(state.session.view);
       openCapture('host');
     } catch (err) {
       showError(el.asyncCreateNote, friendly(err));
@@ -1001,8 +1022,8 @@
     // Recover the guest token from this device if the link that opened here
     // did not carry it (for example, an old host link).
     if (!s.joinToken) {
-      const saved = readStore();
-      if (saved && saved.id === s.id && saved.joinToken) s.joinToken = saved.joinToken;
+      const entry = readList().find((item) => item.id === s.id);
+      if (entry && entry.joinToken) s.joinToken = entry.joinToken;
     }
     state.session.view = view || state.session.view;
     rememberDevice(state.session.view);
@@ -1268,7 +1289,7 @@
     if (!qrLibPromise) {
       qrLibPromise = new Promise((resolve, reject) => {
         const script = document.createElement('script');
-        script.src = 'qrcode.js?v=20261220';
+        script.src = 'qrcode.js?v=20261225a';
         script.async = true;
         script.onload = () => (window.qrcode ? resolve(window.qrcode) : reject(new Error('QR missing')));
         script.onerror = () => { qrLibPromise = null; script.remove(); reject(new Error('QR failed')); };
@@ -1390,14 +1411,8 @@
       }
       const { error } = await client.rpc('booth_delete', { p_id: s.id, p_token: s.token });
       if (error) throw error;
-      clearStore();
       forgetDevice(deletedId);
-      stopWatching();
-      state.session.id = null;
-      state.session.role = null;
-      state.session.token = null;
-      state.session.view = null;
-      state.session.joinToken = null;
+      resetSession();
       toast('Your booth and both photos are deleted.');
       go('welcome');
     } catch (err) {
@@ -1420,7 +1435,7 @@
     }
   }
 
-  async function openJoin(id, token) {
+  async function openJoin(id, token, joinToken) {
     showError(el.asyncGuestError, '');
     showError(el.asyncPasteError, '');
     detectGuestDevice();
@@ -1445,7 +1460,7 @@
       return;
     }
     try {
-      const view = await openSession(id, token);
+      const view = await openSession(id, token, joinToken);
       track('link_opened');
       await paintJoin(view);
     } catch (err) {
@@ -1498,8 +1513,7 @@
         }
       }
     }
-    const saved = readStore();
-    if (saved && saved.role === 'guest' && saved.id === view.sessionId && el.asyncGuestName && !el.asyncGuestName.value) {
+    if (el.asyncGuestName && !el.asyncGuestName.value) {
       el.asyncGuestName.value = view.p2Name || '';
     }
   }
@@ -1792,6 +1806,7 @@
   function sessionStatusLabel(entry) {
     if (entry.status === 'COMPLETED') return tr('Complete');
     if (entry.status === 'EXPIRED') return tr('Expired');
+    if (!entry.status) return tr('Open to check');
     if (entry.status === 'WAITING_FOR_PARTNER_2' && entry.role === 'host') {
       return tr('Waiting for your partner');
     }
@@ -1805,7 +1820,7 @@
     return d.toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short', year: 'numeric' });
   }
 
-  async function renderDeviceSessions() {
+  function renderDeviceSessions() {
     if (!el.deviceSessionsList) return;
     const list = readList();
     el.deviceSessionsList.textContent = '';
@@ -1831,7 +1846,7 @@
       meta.textContent = trt('{template} · Session {id} · {date}', {
         template: templateName(entry.templateId),
         id: entry.id,
-        date: sessionDate(entry.completedAt || entry.createdAt || entry.touchedAt),
+        date: sessionDate(entry.date),
       });
 
       const role = document.createElement('p');
@@ -1846,7 +1861,7 @@
       openBtn.type = 'button';
       openBtn.className = 'primary';
       openBtn.textContent = tr('Open session');
-      openBtn.addEventListener('click', () => openDeviceSession(entry));
+      openBtn.addEventListener('click', () => openSavedSession(entry));
       const removeBtn = document.createElement('button');
       removeBtn.type = 'button';
       removeBtn.className = 'ghost';
@@ -1854,6 +1869,7 @@
       removeBtn.addEventListener('click', () => {
         if (!window.confirm(tr('Remove this session from this device? The photos are not deleted.'))) return;
         forgetDevice(entry.id);
+        if (state.session.id === entry.id) resetSession();
         toast('Session removed from this device.');
         renderDeviceSessions();
       });
@@ -1871,22 +1887,21 @@
     });
   }
 
-  async function openDeviceSession(entry) {
+  async function openSavedSession(entry) {
     if (!entry || !entry.id || !entry.token) return;
-    state.template = entry.templateId || state.template;
+    stopWatching();
     try {
-      const view = await openSession(entry.id, entry.token);
-      if (entry.joinToken && state.session.role === 'host') state.session.joinToken = entry.joinToken;
-      state.template = view.templateId || state.template;
-      rememberDevice(view);
+      const view = await openSession(entry.id, entry.token, entry.joinToken || null);
+      state.template = view.templateId || entry.templateId || state.template;
       if (view.status === 'COMPLETED') openFinal(view);
       else if (view.status === 'WAITING_FOR_PARTNER_1' && state.session.role === 'host') openCapture('host');
       else if (state.session.role === 'host') openInvite(view);
-      else openJoin(entry.id, entry.token);
+      else openJoin(entry.id, entry.token, entry.joinToken || null);
     } catch (err) {
       const raw = (err && (err.message || err.msg)) || '';
       if (/not found|not valid|does not belong/i.test(raw)) {
         forgetDevice(entry.id);
+        if (state.session.id === entry.id) resetSession();
         toast('This session is gone. It was removed from this device.');
         renderDeviceSessions();
       } else {
@@ -1896,26 +1911,8 @@
   }
 
   /* ------------------------------------------------------------------ */
-  /* Resume and routing                                                 */
+  /* Routing                                                            */
   /* ------------------------------------------------------------------ */
-
-  async function resume() {
-    const saved = readStore();
-    if (!saved || !saved.id || !saved.token) { openCreate(); return; }
-    try {
-      const view = await openSession(saved.id, saved.token);
-      state.template = view.templateId;
-      if (saved.joinToken) state.session.joinToken = saved.joinToken;
-      if (view.status === 'COMPLETED') openFinal(view);
-      else if (saved.role === 'host') openInvite(view);
-      else openJoin(saved.id, saved.token);
-    } catch (err) {
-      toast(friendly(err));
-      clearStore();
-      openCreate();
-    }
-  }
-
   async function openFromUrl() {
     const params = new URLSearchParams(location.search);
     const hash = new URLSearchParams(location.hash.replace(/^#/, ''));
@@ -1926,8 +1923,7 @@
     if (!id) return false;
     // The 175 KB template file is only needed when an invitation is opened.
     await whenTemplates();
-    if (joinToken) state.session.joinToken = joinToken;
-    await openJoin(id, token);
+    await openJoin(id, token, joinToken);
     return true;
   }
 
@@ -1980,7 +1976,12 @@
     }
     if (el.asyncCreateStart) el.asyncCreateStart.addEventListener('click', startHostCamera);
     if (el.asyncCreateBack) el.asyncCreateBack.addEventListener('click', () => go('welcome'));
-    if (el.asyncResumeOpen) el.asyncResumeOpen.addEventListener('click', () => { whenTemplates().then(resume); });
+    if (el.asyncResumeOpen) {
+      el.asyncResumeOpen.addEventListener('click', () => {
+        const entry = resumableHost();
+        if (entry) openSavedSession(entry);
+      });
+    }
     if (el.landSessions) el.landSessions.addEventListener('click', openDeviceSessions);
     if (el.asyncSessionsLink) el.asyncSessionsLink.addEventListener('click', openDeviceSessions);
     if (el.deviceSessionsBack) el.deviceSessionsBack.addEventListener('click', () => go('welcome'));
@@ -2066,12 +2067,12 @@
     create: () => { whenTemplates().then(openCreate); },
     join: () => { whenTemplates().then(() => openJoin('', '')); },
     track,
-    resume: () => { whenTemplates().then(resume); },
   };
 
   function boot() {
     if (state.booted) return;
     state.booted = true;
+    adoptLegacyStore();
     cache();
     bind();
     window.KBOOTH_ASYNC = API;

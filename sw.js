@@ -5,7 +5,7 @@
  * the network. A new release only needs a bump of VERSION (and the asset
  * version in index.html) to replace the old cache.
  */
-const VERSION = '2026-12-20';
+const VERSION = '2026-12-25a';
 const CACHE = `k-booth-${VERSION}`;
 
 // Big optional files (ldr-templates.js, qrcode.js) are not in this list. The
@@ -13,14 +13,14 @@ const CACHE = `k-booth-${VERSION}`;
 const SHELL = [
   '/',
   '/index.html',
-  '/styles.css?v=20261220',
-  '/boot.js?v=20261220',
-  '/config.js?v=20261220',
-  '/lang.js?v=20261220',
-  '/updates.js?v=20261220',
-  '/app.js?v=20261220',
-  '/memories.js?v=20261220',
-  '/async-session.js?v=20261220',
+  '/styles.css?v=20261225a',
+  '/boot.js?v=20261225a',
+  '/config.js?v=20261225a',
+  '/lang.js?v=20261225a',
+  '/updates.js?v=20261225a',
+  '/app.js?v=20261225a',
+  '/memories.js?v=20261225a',
+  '/async-session.js?v=20261225a',
   '/site.webmanifest',
   '/assets/icons/favicon.ico',
   '/assets/icons/favicon-32.png',

@@ -2498,7 +2498,7 @@
 
   /* ================= LDR STUDIO ================= */
   const LDR_KEY = 'k-booth-ldr-v1';
-  const ASSET_V = '20261220';
+  const ASSET_V = '20261225a';
 
   // The template file is big and is not needed for the first paint. Load it
   // after the landing screen is up, or as soon as a template is needed.
@@ -3686,6 +3686,7 @@
   const LANDING_TEMPLATES = [
     'pink-romance', 'vintage-film', 'lavender-dreams', 'love-scrapbook', 'same-sky',
     'midnight-love', 'soft-beige', 'mint-couple', 'miles-apart', 'player-two',
+    'noel-noir',
   ];
   const landing = { built: false, data: null, lastFocus: null };
 
